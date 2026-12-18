@@ -104,11 +104,14 @@ Each event/agent pair is enqueued at most once per app instance, with no
 automatic retries. A timeout may mean the service processed a request even
 when the UI reports unavailable; retrying manually in a new run may incur
 another charge. Outcomes and deduplication are in memory, and queued work is
-discarded on shutdown; an in-flight network request is bounded but cannot be
-cancelled reliably. The app creates a fresh database on each launch and does
-not resume delivery across restarts. A one-minute run generates several events
-and therefore multiple billable agent calls. Avoid unattended long runs if cost
-or queue saturation matters.
+marked unavailable and not sent on shutdown. Shutdown waits for the in-flight
+worker call to return before closing SQLite; if worker termination cannot be
+confirmed, shutdown raises and leaves the database open. The request itself
+cannot be cancelled reliably, so a timeout may mean the service processed it
+even when the UI reports unavailable. The app creates a fresh database on each
+launch and does not resume delivery across restarts. A one-minute run generates
+several events and therefore multiple billable agent calls. Avoid unattended
+long runs if cost or queue saturation matters.
 
 Implementation references: [Foundry agent version API](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/agents-get-agent-version)
 and [Microsoft Foundry prompt-agent sample](https://github.com/microsoft-foundry/foundry-samples/blob/main/samples/python/enterprise-agent-tutorial/1-idea-to-prototype/main.py).

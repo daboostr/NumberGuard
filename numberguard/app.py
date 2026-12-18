@@ -346,8 +346,8 @@ def main(argv=None):
         print("\nStopping local demo server.")
     finally:
         server.server_close()
-        if delivery is not None:
-            delivery.close()
+        if delivery is not None and not delivery.close():
+            raise RuntimeError("Foundry delivery worker did not stop; leaving the database open.")
         stream.close()
 
 

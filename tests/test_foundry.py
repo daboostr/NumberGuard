@@ -228,6 +228,41 @@ class FoundryTests(unittest.TestCase):
         finally:
             delivery.close()
 
+    def test_close_waits_for_in_flight_call_before_returning(self):
+        entered, release, closed = threading.Event(), threading.Event(), threading.Event()
+
+        class BlockingClient:
+            def invoke(self, role, event, instance, stop):
+                entered.set()
+                if not release.wait(3):
+                    raise AssertionError('Test synchronization failed')
+                return 'Synthetic review'
+
+        delivery = Delivery(BlockingClient())
+        delivery.submit([self.events[0]])
+        self.assertTrue(entered.wait(3))
+        result = {}
+
+        def close_delivery():
+            result['drained'] = delivery.close()
+            closed.set()
+
+        closer = threading.Thread(target=close_delivery)
+        closer.start()
+        try:
+            self.assertFalse(closed.wait(0.1))
+            release.set()
+            self.assertTrue(closed.wait(3))
+            self.assertTrue(result['drained'])
+            self.assertFalse(delivery.thread.is_alive())
+            self.assertFalse(any(item['status'] in ('queued', 'running')
+                                 for item in delivery.snapshot()
+                                 if item['agent'] != 'delivery worker'))
+        finally:
+            release.set()
+            closer.join(3)
+            delivery.close()
+
     def test_unexpected_error_stops_worker_and_exposes_safe_diagnostic(self):
         for error_type in (RuntimeError, SystemExit):
             with self.subTest(error_type=error_type):

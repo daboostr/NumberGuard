@@ -277,4 +277,5 @@ class Delivery:
         with self.lock:
             self.closed = True
             self.stop.set()
-        self.thread.join(timeout=1)
+        self.thread.join()
+        return not self.thread.is_alive()
