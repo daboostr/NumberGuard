@@ -27,6 +27,7 @@ expose the unauthenticated demo dashboard to a network.
 5. Review the selected service's cost, retention, data residency, and access
    controls before creating resources.
 
-No Azure resource templates, deployment commands, Foundry project, agents, or
-real integrations are included. The package is a portable starting point, not
-an authorization to deploy or incur charges.
+No Azure resource templates or deployment commands are included. The optional
+local Foundry integration connects to an operator-configured existing project;
+see the main README for authentication, cost, synthetic-only boundaries, and
+delivery limitations. This package is not an authorization to deploy resources.

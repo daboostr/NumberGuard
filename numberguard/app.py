@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import asdict, is_dataclass
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -68,6 +69,11 @@ HTML = r"""<!doctype html>
     <ol id="events" class="events"></ol>
     <p id="event-empty" class="empty">No synthetic events have been emitted yet.</p>
   </section>
+  <section id="foundry-panel" class="panel" hidden>
+    <h2>Foundry agent activity · synthetic only</h2>
+    <p>Advisory output only; deterministic risk and authorization are unchanged. No communications or carrier actions.</p>
+    <ol id="foundry-results" class="events"></ol>
+  </section>
   <footer>All names, numbers, carriers, devices, actors, timestamps, and risk signals are fictional demo data. Do not enter real subscriber data.</footer>
 </main>
 <script>
@@ -123,6 +129,8 @@ function render(data){const numbers=data.numbers||[],events=data.events||[],stat
     const when=typeof offset==="number"?"+"+(offset/1000).toFixed(0)+" s run time":value(event,["occurred_at","timestamp","created_at","elapsed_seconds"],"Synthetic time");
     meta.className="event-meta";meta.textContent=phone+" · "+actor+" · "+text(when);li.append(title,meta);list.append(li);
   }
+  $("foundry-panel").hidden=!data.foundry;
+  if(data.foundry){const list=$("foundry-results");list.replaceChildren();for(const result of data.foundry.outcomes.slice(-80).reverse()){const li=document.createElement("li");li.textContent="Run "+result.run_id+" · event "+result.sequence+" · "+result.agent+" · "+result.status+(result.detail?" · "+result.detail:"");list.append(li)}}
 }
 async function refresh(){try{const response=await fetch("/api/state",{cache:"no-store"});if(!response.ok)throw new Error("State request failed ("+response.status+").");render(await response.json());setMessage("Synthetic stream state refreshed.");}catch(error){setMessage("Dashboard unavailable: "+error.message)}}
 async function post(path,payload={}){const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Request failed ("+response.status+").");return result}
@@ -155,6 +163,7 @@ def _default_database():
 
 class DashboardHandler(BaseHTTPRequestHandler):
     stream = None
+    delivery = None
 
     def _send(self, status, body, content_type="application/json; charset=utf-8"):
         encoded = body.encode("utf-8")
@@ -173,11 +182,24 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.wfile.write(encoded)
 
     def _state(self):
-        return {
+        state = {
             "status": _jsonable(self.stream.status()),
             "events": _jsonable(self.stream.list_events()),
             "numbers": _jsonable(self.stream.list_numbers()),
         }
+        if self.delivery is not None:
+            self.delivery.submit(self.stream.list_events())
+            state["foundry"] = {"outcomes": self.delivery.snapshot()}
+        return state
+
+    def _safe_host(self):
+        if self.delivery is None:
+            return True
+        host = self.headers.get("Host", "")
+        allowed = {f"127.0.0.1:{self.server.server_port}",
+                   f"localhost:{self.server.server_port}"}
+        origin = self.headers.get("Origin")
+        return host in allowed and (origin is None or origin in {f"http://{h}" for h in allowed})
 
     def _request_body(self):
         length = self.headers.get("Content-Length", "")
@@ -193,6 +215,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return value
 
     def do_GET(self):
+        if not self._safe_host():
+            self._send(403, json.dumps({"error": "Invalid local origin."}))
+            return
         if self.path == "/":
             self._send(200, HTML, "text/html; charset=utf-8")
             return
@@ -208,6 +233,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send(503, json.dumps({"error": f"Simulation storage unavailable: {error}"}))
 
     def do_POST(self):
+        if not self._safe_host():
+            self._send(403, json.dumps({"error": "Invalid local origin."}))
+            return
         if self.path not in ("/api/start", "/api/stop"):
             self._send(404, json.dumps({"error": "Not found."}))
             return
@@ -245,7 +273,27 @@ def parser():
         "--allow-remote", action="store_true",
         help="permit a non-loopback listener; use only behind separately enforced authentication and network controls",
     )
+    result.add_argument("--foundry", action="store_true",
+                        help="opt in to sending synthetic event summaries to configured Foundry agents")
+    result.add_argument("--foundry-endpoint", default=os.environ.get("NUMBERGUARD_FOUNDRY_ENDPOINT"),
+                        help="Foundry project endpoint (or NUMBERGUARD_FOUNDRY_ENDPOINT)")
+    result.add_argument("--foundry-auth", choices=("az-accounts", "azure-cli"), default="az-accounts",
+                        help="Foundry token source (default: az-accounts; no fallback)")
+    for role in ("authentication", "social-engineering", "insider-collusion", "customer-alert"):
+        variable = role.replace("-", "_").upper()
+        result.add_argument(f"--foundry-{role}-agent", default=os.environ.get(
+            f"NUMBERGUARD_FOUNDRY_{variable}_AGENT", f"numberguard-{role}"))
+        result.add_argument(f"--foundry-{role}-version", default=os.environ.get(
+            f"NUMBERGUARD_FOUNDRY_{variable}_VERSION", "1"))
     return result
+
+
+def _foundry_client(args):
+    from numberguard.foundry import FoundryClient, ROLES, az_token, azure_cli_token
+    agents = {role: (getattr(args, f"foundry_{role.replace('-', '_')}_agent"),
+                     getattr(args, f"foundry_{role.replace('-', '_')}_version")) for role in ROLES}
+    providers = {"az-accounts": az_token, "azure-cli": azure_cli_token}
+    return FoundryClient(args.foundry_endpoint, agents, token_provider=providers[args.foundry_auth])
 
 
 def main(argv=None):
@@ -256,6 +304,17 @@ def main(argv=None):
         parser().error("Non-loopback listeners require --allow-remote.")
     if args.host not in ("127.0.0.1", "::1") and args.allow_remote:
         print("WARNING: unauthenticated synthetic demo listener; enforce network and identity controls externally.")
+    delivery = None
+    if args.foundry:
+        if args.host != "127.0.0.1" or args.allow_remote:
+            parser().error("Foundry mode requires the local 127.0.0.1 listener.")
+        if not args.foundry_endpoint:
+            parser().error("Foundry mode requires --foundry-endpoint or NUMBERGUARD_FOUNDRY_ENDPOINT.")
+        from numberguard.foundry import Delivery
+        try:
+            delivery = Delivery(_foundry_client(args))
+        except ValueError as error:
+            parser().error(str(error))
     try:
         database = args.db.resolve() if args.db else _default_database()
     except ValueError as error:
@@ -269,15 +328,26 @@ def main(argv=None):
     create_database(database)
     stream = StreamService(database)
     DashboardHandler.stream = stream
+    DashboardHandler.delivery = delivery
     server = HTTPServer((args.host, args.port), DashboardHandler)
+    if delivery is not None:
+        server.timeout = 1
     print(f"NumberGuard synthetic demo listening at http://{args.host}:{args.port}/")
     print(f"Synthetic database: {database}")
     try:
-        server.serve_forever()
+        if delivery is None:
+            server.serve_forever()
+        else:
+            while True:
+                server.handle_request()
+                DashboardHandler.stream.status()
+                delivery.submit(stream.list_events())
     except KeyboardInterrupt:
         print("\nStopping local demo server.")
     finally:
         server.server_close()
+        if delivery is not None:
+            delivery.close()
         stream.close()
 
 

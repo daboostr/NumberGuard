@@ -1,7 +1,7 @@
 import json
-import tempfile
 import threading
 import unittest
+import uuid
 from http.server import HTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -14,24 +14,25 @@ from src.simulation.service import StreamService
 
 class DashboardTests(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        database = Path(self.directory.name) / "demo.sqlite3"
-        create_database(database)
-        self.stream = StreamService(database)
-        handler = type("TestDashboardHandler", (DashboardHandler,), {"stream": self.stream})
-        self.server = HTTPServer(("127.0.0.1", 0), handler)
+        self.database = Path.cwd() / ("test-demo-" + uuid.uuid4().hex + ".sqlite3")
+        create_database(self.database)
+        self.stream = StreamService(self.database)
+        self.handler = type("TestDashboardHandler", (DashboardHandler,), {"stream": self.stream, "delivery": None})
+        self.server = HTTPServer(("127.0.0.1", 0), self.handler)
         self.server.timeout = 3
         self.base = f"http://127.0.0.1:{self.server.server_port}"
 
     def tearDown(self):
         self.server.server_close()
         self.stream.close()
-        self.directory.cleanup()
+        self.database.unlink(missing_ok=True)
 
-    def request(self, path, *, payload=None):
+    def request(self, path, *, payload=None, headers=None):
         data = None if payload is None else json.dumps(payload).encode("utf-8")
+        request_headers = {"Content-Type": "application/json"} if data else {}
+        request_headers.update(headers or {})
         request = Request(self.base + path, data=data,
-                          headers={"Content-Type": "application/json"} if data else {})
+                          headers=request_headers)
         outcome = {}
 
         def send():
@@ -63,6 +64,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("status", idle)
         self.assertIn("events", idle)
         self.assertIn("numbers", idle)
+        self.assertNotIn("foundry", idle)
         status, body, _ = self.request("/api/start", payload={"duration_seconds": 60})
         self.assertEqual(status, 200, body)
         state = json.loads(body)
@@ -101,6 +103,33 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(args.allow_remote)
         args = parser().parse_args(["--host", "0.0.0.0", "--allow-remote"])
         self.assertTrue(args.allow_remote)
+
+    def test_foundry_state_is_event_linked_and_cross_origin_rejected(self):
+        class FakeDelivery:
+            def __init__(self):
+                self.events = []
+
+            def submit(self, events):
+                self.events = events
+
+            def snapshot(self):
+                return [{"run_id": e.run_id, "sequence": e.sequence, "agent": "authentication",
+                         "status": "completed", "detail": "Synthetic review"} for e in self.events]
+
+        delivery = FakeDelivery()
+        self.handler.delivery = delivery
+        now = [1_000_000]
+        self.stream._stream._clock = lambda: now[0]
+        status, _, _ = self.request("/api/start", payload={"duration_seconds": 60})
+        self.assertEqual(status, 200)
+        now[0] += 60_000
+        status, body, _ = self.request("/api/state")
+        state = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(state["foundry"]["outcomes"]), len(state["events"]))
+        self.assertEqual(state["foundry"]["outcomes"][0]["sequence"], state["events"][0]["sequence"])
+        status, _, _ = self.request("/api/start", payload={}, headers={"Origin": "https://evil.example"})
+        self.assertEqual(status, 403)
 
 
 if __name__ == "__main__":
