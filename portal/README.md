@@ -103,6 +103,23 @@ and validation only.
   must display status as unavailable/unknown or omit it, and must not expose
   subscriber numbers.
 
+The standalone instructions page is on the main navigation at
+`/voice-enrollment-instructions/`. It inherits the existing site header and
+contains the following static copy:
+
+> **Voice biometrics: next steps**
+>
+> 1. Call 1-833-269-4190.
+> 2. Ask to enroll in Voice Biometrics.
+> 3. Follow the voice agent's instructions and consent prompts.
+>
+> To unenroll, call 1-833-269-4190 and ask to unenroll voice.
+>
+> Registration alone does not mean you are enrolled in voice biometrics.
+
+This describes the page observed behind the private gateway; it is not an
+export of the Power Pages component or a verified redirect after authentication.
+
 1. **Private-site access is organization-gated.** Power Pages private-site
    visibility is intended to restrict preview access to makers and organization
    users granted access. It is not a way to let external customers use local
