@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/dist/
+*.snk
+*.dll
+*.exe
+*.pdb
+*.zip
+*.nupkg

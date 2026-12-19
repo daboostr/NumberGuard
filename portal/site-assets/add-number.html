@@ -1,0 +1,19 @@
+<div class="ng">
+  <section class="ng-container ng-section ng-narrow">
+    <p class="ng-eyebrow">Your NumberGuard account</p>
+    <h1>Add a phone number</h1>
+    {% if user %}
+      <p class="ng-lead">Add a number and an optional device description to your demonstration account.</p>
+        <div id="ng-number-form" data-label-id="ng_name" data-phone-id="ng_phonenumber" data-device-id="ng_device">
+          <p>For this demo, use a fixture such as <strong>+12025550101</strong>. The server accepts the range <strong>+12025550100–+12025550199</strong>. A fixture number may not be callable.</p>
+          <p>Enter a label, phone number, and optional device description.</p>
+          <p id="ng-validation-warning" class="ng-notice" role="status" hidden>Extra in-page validation is unavailable. The form will still be checked when submitted.</p>
+          {% entityform name: 'NumberGuard Add Phone' %}
+        </div>
+      <div class="ng-callout"><h2>Call to request voice enrollment</h2><p>Added numbers are pending verification; they are not protected and their devices are not enrolled. To request voice enrollment, call <a href="tel:+18332694190">1-833-269-4190</a> <strong>from that number</strong>.</p><p>The voice service currently matches a contact's business phone, not this list. Routing for additional numbers is not yet verified, so enrollment may not succeed on the first call.</p></div>
+      <a href="/my-numbers/">Back to my dashboard</a>
+    {% else %}
+      <div class="ng-notice"><h2>Sign in to continue</h2><a class="ng-button ng-button--primary" href="/Account/Login">Sign in</a></div>
+    {% endif %}
+  </section>
+</div>

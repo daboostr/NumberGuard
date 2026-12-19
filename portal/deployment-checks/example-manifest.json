@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "deployment": {
+    "dataModel": "enhanced",
+    "siteIdentifier": "synthetic-review-site"
+  },
+  "number": {
+    "contactLookup": "synthetic_contact_lookup",
+    "phoneColumn": "synthetic_phone_column",
+    "deviceColumn": "synthetic_device_column",
+    "contactAssociationImmutable": true,
+    "multiplePerContact": true
+  },
+  "enrollment": {
+    "contactLookup": "synthetic_contact_lookup",
+    "statusColumn": "synthetic_read_only_status",
+    "readOnly": true,
+    "evidenceRequired": true,
+    "unknownWithoutEvidence": "unknown"
+  },
+  "security": {
+    "enforcement": "server",
+    "anonymous": {
+      "read": "deny",
+      "write": "deny"
+    },
+    "authenticated": {
+      "numberRead": "own-contact",
+      "numberCreate": "own-contact",
+      "numberUpdate": "own-contact",
+      "contactAssociation": "immutable",
+      "enrollmentRead": "own-contact",
+      "enrollmentWrite": "deny"
+    }
+  },
+  "registration": {
+    "phoneVerified": false,
+    "impliesVoiceEnrollment": false
+  }
+}

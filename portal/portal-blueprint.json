@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewable-blueprint-not-deployed",
+  "site": {
+    "displayName": "NumberGuard Customer Portal",
+    "visibility": "private",
+    "dataModel": "enhanced"
+  },
+  "authentication": {
+    "localLogin": true,
+    "externalLogin": true,
+    "reportedLiveConfiguration": {
+      "independentlyVerified": true,
+      "localSignInEnabledInSecurityUi": true,
+      "effectiveSettings": {
+        "Authentication/Registration/LocalLoginEnabled": true,
+        "Authentication/Registration/LocalLoginDeprecated": false,
+        "Authentication/Registration/Enabled": true,
+        "Authentication/Registration/OpenRegistrationEnabled": true,
+        "Authentication/Registration/InvitationEnabled": true,
+        "Authentication/Registration/EmailConfirmationEnabled": true,
+        "Authentication/Registration/ExternalLoginEnabled": true,
+        "Authentication/Registration/AzureADLoginEnabled": true,
+        "Authentication/Registration/TermsAgreementEnabled": false,
+        "Authentication/Registration/ProfileRedirectEnabled": true
+      },
+      "loginPageRendered": true,
+      "registrationPageRendered": true,
+      "loginSubmitted": false,
+      "registrationSubmitted": false,
+      "businessPhoneFieldObserved": false,
+      "endUserAuthenticationVerified": false,
+      "entraProviderChanged": false,
+      "privateGatewayChanged": false
+    },
+    "registration": {
+      "enabled": true,
+      "openRegistration": true,
+      "invitationRegistration": true,
+      "captcha": true,
+      "fields": [
+        {
+          "entityLogicalName": "contact",
+          "attributeLogicalName": "telephone1",
+          "label": "Business Phone",
+          "required": true,
+          "verification": "none"
+        }
+      ]
+    },
+    "scope": "demonstration-only"
+  },
+  "content": {
+    "voiceEnrollmentInstructions": "For the NumberGuard voice-biometric enrollment or unenrollment flow, call 1-833-269-4190. This instruction does not verify that a call occurred or that enrollment completed.",
+    "instructionsNavigationPage": {
+      "exists": true,
+      "title": "Voice enrollment instructions",
+      "navigationType": "standalone",
+      "rendersEnrollmentAndUnenrollmentInstructions": true,
+      "behindPrivateGateway": true,
+      "isPostLoginRedirect": false,
+      "callMade": false,
+      "successfulEnrollmentVerified": false
+    },
+    "enrollmentStatus": {
+      "authoritativeStatusColumnKnown": true,
+      "statusColumn": "msdyn_voicebiometricsenrollmentstatus",
+      "observedValue": "EnrollSuccess",
+      "observedInNumberGuardExecution": false,
+      "contactOwnershipAndAuthorizationConfirmed": false,
+      "display": "unavailable-until-ownership-and-authorization-are-confirmed",
+      "unknownIsNotNotEnrolled": true
+    }
+  },
+  "customerData": {
+    "numberTableLogicalName": null,
+    "contactOwnershipRelationship": null,
+    "ownershipModel": "unconfirmed",
+    "numberDisplay": "disabled-until-relationship-is-confirmed",
+    "candidateProfileContactMapping": {
+      "evidence": "Two sampled EnrollSuccess profile-ID strings equaled Contact GUIDs; this is candidate evidence only.",
+      "directContactRelationship": false,
+      "portalLoginDemonstrated": false,
+      "sufficientForAuthorization": false,
+      "zeroMatchProvesNotEnrolled": false
+    },
+    "voiceFlowEvidence": {
+      "authenticateCallerIdExpression": "Text(first matching contact.contactid)",
+      "authenticateOperation": "VoiceAuthenticate/AuthenticateOperation",
+      "observedEnrollSuccessAndWorkItemEvidence": "Two profile customeruniqueid values matched Contact IDs linked by voice work items in a separate workstream; this was not a NumberGuard execution.",
+      "actionPreservesCallerIdUnchanged": null,
+      "unenrollCallerIdExpression": "From.Id",
+      "unenrollIdentityEquivalenceKnown": false,
+      "directProfileContactRelationship": false,
+      "portalAuthorizationUnblocked": false,
+      "voiceAgentChanged": false
+    }
+  },
+  "security": {
+    "desiredBlueprintState": {
+      "anonymousDataPrivileges": [],
+      "customerDataPermissions": [],
+      "powerPagesWebApi": {
+        "enabled": false,
+        "tables": []
+      },
+      "phoneNumberLookupForIdentityOrAuthorization": false
+    },
+    "liveAudit": {
+      "comprehensive": false,
+      "anonymousDataPrivileges": null,
+      "customerDataPermissions": null,
+      "powerPagesWebApi": null
+    },
+    "phoneNumberLookupForIdentityOrAuthorization": false,
+    "authorizationBoundary": "Power Pages table permissions and confirmed Dataverse relationships; never browser-side filtering"
+  },
+  "deployment": {
+    "targetEnvironment": null,
+    "websiteId": null,
+    "siteSourceExported": false,
+    "liveSiteChangedByThisWorkstream": true,
+    "liveChanges": [
+      "Enabled Local sign in in the Power Pages Security UI.",
+      "Created the standalone Voice enrollment instructions navigation page."
+    ],
+    "siteVisibility": "private",
+    "siblingLoginPageStatus": 503,
+    "siblingRegistrationPageStatus": 503
+  }
+}
