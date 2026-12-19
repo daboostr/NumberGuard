@@ -1,5 +1,6 @@
 """Verify private Table writes in an isolated, temporary synthetic partition."""
 
+import os
 import uuid
 
 from azure.core import MatchConditions
@@ -10,7 +11,7 @@ from numberguard.cloud_outbox import TableOutbox
 
 
 partition = "synthetic-diagnostic-" + uuid.uuid4().hex
-box = TableOutbox.connect_managed_identity("ngoutboxef261218")
+box = TableOutbox.connect_managed_identity(os.environ["NUMBERGUARD_STORAGE_ACCOUNT"])
 table = box.table
 rows = ["checkpoint"] + [f"job-{i}" for i in range(4)]
 print("Diagnostic partition:", partition, flush=True)

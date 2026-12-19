@@ -9,8 +9,8 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 
 identity = os.environ["NUMBERGUARD_MANAGED_IDENTITY_CLIENT_ID"]
-table_host = "ngoutboxef261218.table.core.windows.net"
-foundry = "https://efbarbat-azure-s2s-resource.services.ai.azure.com/api/projects/NumberGuard"
+table_host = os.environ["NUMBERGUARD_STORAGE_ACCOUNT"] + ".table.core.windows.net"
+foundry = os.environ["NUMBERGUARD_FOUNDRY_ENDPOINT"].rstrip("/")
 opener = build_opener(ProxyHandler({}))
 
 

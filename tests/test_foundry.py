@@ -122,9 +122,9 @@ class ManagedIdentityTests(unittest.TestCase):
         azure.identity = identity
         with patch.dict("sys.modules", {"azure": azure, "azure.identity": identity}), \
                 patch.dict("os.environ", {"NUMBERGUARD_MANAGED_IDENTITY_CLIENT_ID":
-                                          "15200250-d06b-4467-8854-9d3963175fc9"}):
+                                          "44444444-4444-4444-8444-444444444444"}):
             self.assertEqual(managed_identity_token(), "abc.def")
-        self.assertEqual(self_scope, ["15200250-d06b-4467-8854-9d3963175fc9",
+        self.assertEqual(self_scope, ["44444444-4444-4444-8444-444444444444",
                                       "https://ai.azure.com/.default"])
 
     def test_failure_is_sanitized_and_does_not_fall_back(self):
