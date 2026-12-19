@@ -10,11 +10,11 @@ is not accepted by `pac pages upload`.
 
 The portal is separate from the carrier-operations dashboard and synthetic
 agent workflow. It does not initiate, approve, or execute a SIM or port-out
-operation. The live configuration facts below were independently verified and
-reported by the owner. This workstream enabled Local sign in in the Power Pages
+operation. The live configuration facts below were verified during this
+workstream. This workstream enabled Local sign in in the Power Pages
 Security UI and created the standalone Voice enrollment instructions navigation
-page. It did not change the Microsoft Entra provider, private gateway, Dataverse
-environment, or voice agent. Current changes in this checkout are documentation
+page. It did not change the Microsoft Entra provider, private gateway, Contact
+records, or voice agent. Current changes in this checkout are documentation
 and validation only.
 
 ## What this blueprint specifies
@@ -43,7 +43,7 @@ and validation only.
 
 ## Known platform and security limits
 
-### Owner-verified live findings (December 18, 2026)
+### Observed live findings (December 18, 2026)
 
 - The site uses the **enhanced** data model and remains **Private**. The
   following effective settings were independently verified:
