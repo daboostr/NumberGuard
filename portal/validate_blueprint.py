@@ -23,13 +23,36 @@ def validate_blueprint(blueprint):
         "Blueprint must not claim deployment.",
     )
     require(blueprint["site"]["visibility"] == "private", "Site must remain private.")
-    require(blueprint["site"]["dataModel"] is None, "Site data model is not confirmed.")
+    require(
+        blueprint["site"]["dataModel"] == "enhanced",
+        "Reported live site data model must remain enhanced.",
+    )
 
     authentication = blueprint["authentication"]
     require(authentication["localLogin"] is True, "Local login is required for this demo.")
     require(authentication["externalLogin"] is True, "Private-site identity must remain enabled.")
     require(authentication["scope"] == "demonstration-only", "Local auth must remain demo-only.")
     reported_live_configuration = authentication["reportedLiveConfiguration"]
+    require(
+        reported_live_configuration["independentlyVerified"] is True,
+        "Live settings must be identified as independently verified.",
+    )
+    expected_settings = {
+        "Authentication/Registration/LocalLoginEnabled": True,
+        "Authentication/Registration/LocalLoginDeprecated": False,
+        "Authentication/Registration/Enabled": True,
+        "Authentication/Registration/OpenRegistrationEnabled": True,
+        "Authentication/Registration/InvitationEnabled": True,
+        "Authentication/Registration/EmailConfirmationEnabled": True,
+        "Authentication/Registration/ExternalLoginEnabled": True,
+        "Authentication/Registration/AzureADLoginEnabled": True,
+        "Authentication/Registration/TermsAgreementEnabled": False,
+        "Authentication/Registration/ProfileRedirectEnabled": True,
+    }
+    require(
+        reported_live_configuration["effectiveSettings"] == expected_settings,
+        "Effective Power Pages authentication settings changed.",
+    )
     require(
         reported_live_configuration["localSignInEnabledInSecurityUi"] is True,
         "Owner-reported Local sign in configuration changed.",
@@ -69,7 +92,7 @@ def validate_blueprint(blueprint):
     registration = authentication["registration"]
     require(registration["enabled"] is True, "Registration must be enabled.")
     require(registration["openRegistration"] is True, "Open registration is required.")
-    require(registration["invitationRegistration"] is False, "Registration mode changed.")
+    require(registration["invitationRegistration"] is True, "Invitation registration is enabled.")
     require(registration["captcha"] is True, "Registration CAPTCHA must be enabled.")
     phone_fields = registration["fields"]
     require(len(phone_fields) == 1, "Exactly one registration phone field is expected.")
@@ -101,6 +124,26 @@ def validate_blueprint(blueprint):
     require(
         "1-833-269-4190" in blueprint["content"]["voiceEnrollmentInstructions"],
         "Voice enrollment instructions must retain the provided call-in number.",
+    )
+    instructions_page = blueprint["content"]["instructionsNavigationPage"]
+    require(instructions_page["exists"] is True, "Instructions navigation page is missing.")
+    require(
+        instructions_page["title"] == "Voice enrollment instructions",
+        "Voice instructions page title changed.",
+    )
+    require(
+        instructions_page["rendersEnrollmentAndUnenrollmentInstructions"] is True
+        and instructions_page["behindPrivateGateway"] is True,
+        "Reported private-gateway instruction page behavior changed.",
+    )
+    require(
+        instructions_page["isPostLoginRedirect"] is False,
+        "Instructions page must not be described as a post-login redirect.",
+    )
+    require(
+        instructions_page["callMade"] is False
+        and instructions_page["successfulEnrollmentVerified"] is False,
+        "Instructions must not be represented as proof of completed enrollment.",
     )
 
     customer_data = blueprint["customerData"]
@@ -137,6 +180,31 @@ def validate_blueprint(blueprint):
         candidate_mapping["zeroMatchProvesNotEnrolled"] is False,
         "A zero match is inconclusive.",
     )
+    voice_flow = customer_data["voiceFlowEvidence"]
+    require(
+        voice_flow["authenticateCallerIdExpression"]
+        == "Text(first matching contact.contactid)",
+        "Observed authenticate callerId expression changed.",
+    )
+    require(
+        voice_flow["authenticateOperation"] == "VoiceAuthenticate/AuthenticateOperation",
+        "Observed authenticate operation changed.",
+    )
+    require(
+        voice_flow["actionPreservesCallerIdUnchanged"] is False,
+        "Action persistence of callerId is not verified.",
+    )
+    require(
+        voice_flow["unenrollCallerIdExpression"] == "From.Id"
+        and voice_flow["unenrollIdentityEquivalenceKnown"] is False,
+        "Unenrollment identity equivalence must remain unresolved.",
+    )
+    require(
+        voice_flow["directProfileContactRelationship"] is False
+        and voice_flow["portalAuthorizationUnblocked"] is False,
+        "Voice evidence must not imply a profile relationship or portal authorization.",
+    )
+    require(voice_flow["voiceAgentChanged"] is False, "This package must not change the voice agent.")
 
     security = blueprint["security"]
     require(

@@ -2,17 +2,18 @@
 
 This folder is a reviewable, reproducible **configuration blueprint** for a
 Power Pages customer portal. It is intentionally not an exported Power Pages
-site package: no target environment, website ID, site data model, or customer
-record relationships have been confirmed. The JSON file records the requested
-starting configuration, reported live configuration, and fail-closed gates; it
+site package: the live site is reported as using the enhanced data model, but
+its target identifiers, exported source, and customer record relationships are
+not part of this package. The JSON file records the requested starting
+configuration, independently verified live findings, and fail-closed gates; it
 is not accepted by `pac pages upload`.
 
 The portal is separate from the carrier-operations dashboard and synthetic
 agent workflow. It does not initiate, approve, or execute a SIM or port-out
-operation. The live configuration facts below were reported by the owner; they
-were not independently inspected as part of this repository change. No live
-site, identity provider, Dataverse environment, or voice agent was changed by
-this task.
+operation. The live configuration facts below were independently verified and
+reported by the owner. This task changed documentation only; it did not change
+the live site, identity providers, gateway, Dataverse environment, or voice
+agent.
 
 ## What this blueprint specifies
 
@@ -36,18 +37,36 @@ this task.
 
 ## Known platform and security limits
 
-### Owner-reported live findings (December 18, 2026)
+### Owner-verified live findings (December 18, 2026)
 
-- The NumberGuard **Local sign in** provider was Disabled in the Security UI;
-  the owner enabled it there. The Microsoft Entra provider and private gateway
-  were left untouched, and the site remains private. After enablement,
-  `/Account/Login` rendered a local username/password form and
+- The site uses the **enhanced** data model and remains **Private**. The
+  following effective settings were independently verified:
+
+  | Setting | Effective value |
+  |---|---:|
+  | `Authentication/Registration/LocalLoginEnabled` | `true` |
+  | `Authentication/Registration/LocalLoginDeprecated` | `false` |
+  | `Authentication/Registration/Enabled` | `true` |
+  | `Authentication/Registration/OpenRegistrationEnabled` | `true` |
+  | `Authentication/Registration/InvitationEnabled` | `true` |
+  | `Authentication/Registration/EmailConfirmationEnabled` | `true` |
+  | `Authentication/Registration/ExternalLoginEnabled` | `true` |
+  | `Authentication/Registration/AzureADLoginEnabled` | `true` |
+  | `Authentication/Registration/TermsAgreementEnabled` | `false` |
+  | `Authentication/Registration/ProfileRedirectEnabled` | `true` |
+
+- After Local sign in was enabled in the Security UI, `/Account/Login`
+  rendered a local username/password form and
   `/Account/Login/Register` rendered email/username/password/CAPTCHA. No login
-  or registration was submitted, the Business Phone field was absent, and no
+  or registration was submitted; Business Phone was absent, and no
   authentication or registration outcome was verified. The sibling
   `/Account/Login` and `/Account/Register` routes independently returned 503.
-  These are reported observations, not proof of a successful user journey or
-  of this blueprint being deployed.
+  Rendered forms and effective settings are not proof of successful
+  authentication or registration.
+- A separate navigation page titled **Voice enrollment instructions** renders
+  enrollment and unenrollment call instructions behind the private gateway. It
+  is not a post-login redirect. No call was made and successful enrollment was
+  not verified; this page is instructions, not enrollment evidence.
 - In a limited review of demo data, two `EnrollSuccess` profile-ID strings
   equaled Contact GUIDs. This is a candidate mapping signal only: the
   authentication profile uses a string identifier with no direct Contact
@@ -55,6 +74,16 @@ this task.
   NumberGuard portal login was demonstrated. It does not establish a universal
   mapping or authorize access. No real names, tenant IDs, profile IDs, or
   credentials are included here.
+- Independent data-agent review found the voice topic passes
+  `Text(first matching contact.contactid)` as `callerId` to
+  `VoiceAuthenticate/AuthenticateOperation`. Two `EnrollSuccess`
+  `customeruniqueid` values matched Contact IDs linked by voice work items, but
+  those enrollments were from a separate workstream, not a NumberGuard
+  execution. There is no guarantee that the action writes `callerId`
+  unchanged. The unenroll topic uses `From.Id`; its equivalence to the
+  authenticate identifier is unknown. These observations do not establish a
+  direct profile-to-Contact relationship or portal authorization. No voice
+  agent changes were made.
 - A zero-match lookup does not prove that a person is not enrolled. Until the
   authoritative status source and identity/ownership links are confirmed, the
   portal must display status as unavailable/unknown or omit it, and must not
@@ -71,11 +100,12 @@ this task.
    provider. The requested local account configuration must not be represented
    as production-ready. Preserve the platform identity provider needed for
    private-site access; the blueprint does not disable external sign-in.
-3. **Business Phone is not proof.** Registration may collect the standard
-   Contact `telephone1` field. Confirm that field exists and is the intended
-   registration field in the selected environment. Do not match a Contact to a
-   subscriber by phone, use phone as an authentication factor, or authorize
-   number visibility based on it.
+3. **Business Phone registration remains unimplemented.** The rendered
+   registration form did not show Business Phone. The blueprint requests the
+   standard Contact `telephone1` field, but the live form has not been changed
+   or tested. If collected later, this remains unverified user-supplied data.
+   Do not match a Contact to a subscriber by phone, use phone as an
+   authentication factor, or authorize number visibility based on it.
 4. **Candidate profile-ID equality is not an authorization relationship.** The
    limited demo-data observation does not create a direct Dataverse relationship
    from the authenticated site Contact to an enrollment profile. Do not resolve
@@ -93,6 +123,12 @@ this task.
    or omit status until its authoritative evidence source, relationship,
    authorization, and update path are identified and tested. Never turn absence
    of a matching row into a “not enrolled” result.
+7. **Voice-topic identifiers are not a proven portal mapping.** The observed
+   authenticate-topic input expression and separate-workstream profile/work
+   item evidence do not demonstrate that a NumberGuard call creates or updates
+   the same profile key. `From.Id` on the unenroll path has not been shown
+   equivalent. Do not edit the voice agent or authorize portal data from these
+   observations.
 
 Microsoft Learn currently warns that Power Pages local authentication isn't
 recommended for production and that site visibility, page permissions, table
@@ -111,7 +147,7 @@ selected development environment and site; none is selected here. Do not upload
 this blueprint or run a deployment against a live site.
 
 1. In the approved development environment, use Power Platform CLI to list the
-   site and confirm its standard or enhanced data model:
+   site and confirm its reported enhanced data model:
 
    ```powershell
    pac auth list
@@ -127,8 +163,8 @@ this blueprint or run a deployment against a live site.
 
 3. Review the exported site source and confirm the Contact field, data model,
    page structure, default web-role permissions, identity settings, and the
-   owner-reported local sign-in change. Power Pages CLI does not migrate
-   Dataverse tables or schema.
+   effective settings listed above. Power Pages CLI does not migrate Dataverse
+   tables or schema.
 4. Configure the registration page to collect the standard Contact Business
    Phone field; it was absent in the reported live form. Verify in the selected
    non-production site that registration writes it only to the intended Contact
@@ -140,9 +176,11 @@ this blueprint or run a deployment against a live site.
    redirecting users through those endpoints.
 6. Confirm an authoritative relationship from the signed-in Contact to any
    number/profile data. Equality between a string profile identifier and a
-   Contact GUID is not enough. Then define least-privilege, server-enforced
-   table permissions and test both authorized access and cross-contact denial.
-   Do not create a global table permission.
+   Contact GUID is not enough. Trace and verify authenticate and unenroll
+   identifier persistence semantics without changing the voice agent. Then
+   define least-privilege, server-enforced table permissions and test both
+   authorized access and cross-contact denial. Do not create a global table
+   permission.
 7. Identify and validate the authoritative enrollment-status source and its
    lifecycle. Test unavailable, unknown, and zero-match cases without displaying
    “not enrolled” or exposing records.
@@ -158,17 +196,21 @@ completion until an authoritative source and access relationship are confirmed.
 ## Remaining blockers before a customer portal is reproducible
 
 - Select and approve the development environment/site and confirm its data
-  model; export the actual site source into this repository.
-- Complete and test the owner-reported local sign-in enablement and registration
-  user journey. Forms render, but no submission was made; Business Phone is
-  absent. The Entra provider and private gateway were not changed.
+  model; export the actual enhanced-model site source into this repository.
+- Complete and test the local sign-in and registration user journey. Effective
+  settings and form rendering were verified, but no submission was made;
+  Business Phone is absent from the registration form. The Entra provider and
+  private gateway were not changed.
 - Investigate the sibling `/Account/Login` and `/Account/Register` 503 routes.
 - Confirm stable authentication-to-Contact mapping and an authoritative
   Contact-to-subscriber relationship; design and test server-side authorization
   with cross-contact denial. No global table permissions.
 - Confirm the enrollment source, the meaning of `EnrollSuccess`, and the
-  supported relationship/update path. Until then, status is unavailable/unknown
-  or omitted; zero matches do not mean not enrolled.
+  supported relationship/update path. Verify whether the authenticate action
+  persists its `callerId` unchanged and whether unenrollment `From.Id` is
+  equivalent. These voice-agent semantics remain unresolved; do not edit the
+  agent. Until then, status is unavailable/unknown or omitted; zero matches do
+  not mean not enrolled.
 - Decide, with separate approval, how external customers will access a site
   while preserving appropriate identity controls. Private-site visibility
   remains unchanged for this deliverable.

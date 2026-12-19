@@ -4,13 +4,26 @@
   "site": {
     "displayName": "NumberGuard Customer Portal",
     "visibility": "private",
-    "dataModel": null
+    "dataModel": "enhanced"
   },
   "authentication": {
     "localLogin": true,
     "externalLogin": true,
     "reportedLiveConfiguration": {
+      "independentlyVerified": true,
       "localSignInEnabledInSecurityUi": true,
+      "effectiveSettings": {
+        "Authentication/Registration/LocalLoginEnabled": true,
+        "Authentication/Registration/LocalLoginDeprecated": false,
+        "Authentication/Registration/Enabled": true,
+        "Authentication/Registration/OpenRegistrationEnabled": true,
+        "Authentication/Registration/InvitationEnabled": true,
+        "Authentication/Registration/EmailConfirmationEnabled": true,
+        "Authentication/Registration/ExternalLoginEnabled": true,
+        "Authentication/Registration/AzureADLoginEnabled": true,
+        "Authentication/Registration/TermsAgreementEnabled": false,
+        "Authentication/Registration/ProfileRedirectEnabled": true
+      },
       "loginPageRendered": true,
       "registrationPageRendered": true,
       "loginSubmitted": false,
@@ -23,7 +36,7 @@
     "registration": {
       "enabled": true,
       "openRegistration": true,
-      "invitationRegistration": false,
+      "invitationRegistration": true,
       "captcha": true,
       "fields": [
         {
@@ -39,6 +52,15 @@
   },
   "content": {
     "voiceEnrollmentInstructions": "For the NumberGuard voice-biometric enrollment or unenrollment flow, call 1-833-269-4190. This instruction does not verify that a call occurred or that enrollment completed.",
+    "instructionsNavigationPage": {
+      "exists": true,
+      "title": "Voice enrollment instructions",
+      "rendersEnrollmentAndUnenrollmentInstructions": true,
+      "behindPrivateGateway": true,
+      "isPostLoginRedirect": false,
+      "callMade": false,
+      "successfulEnrollmentVerified": false
+    },
     "enrollmentStatus": {
       "authoritativeSource": null,
       "display": "unavailable-until-source-and-authorization-are-confirmed",
@@ -56,6 +78,17 @@
       "portalLoginDemonstrated": false,
       "sufficientForAuthorization": false,
       "zeroMatchProvesNotEnrolled": false
+    },
+    "voiceFlowEvidence": {
+      "authenticateCallerIdExpression": "Text(first matching contact.contactid)",
+      "authenticateOperation": "VoiceAuthenticate/AuthenticateOperation",
+      "observedEnrollSuccessAndWorkItemEvidence": "Two profile customeruniqueid values matched Contact IDs linked by voice work items in a separate workstream; this was not a NumberGuard execution.",
+      "actionPreservesCallerIdUnchanged": false,
+      "unenrollCallerIdExpression": "From.Id",
+      "unenrollIdentityEquivalenceKnown": false,
+      "directProfileContactRelationship": false,
+      "portalAuthorizationUnblocked": false,
+      "voiceAgentChanged": false
     }
   },
   "security": {

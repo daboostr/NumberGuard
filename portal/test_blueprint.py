@@ -49,6 +49,25 @@ class PortalBlueprintTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_blueprint(blueprint)
 
+    def test_instructions_page_is_not_enrollment_or_redirect_evidence(self):
+        blueprint = load_blueprint()
+        page = blueprint["content"]["instructionsNavigationPage"]
+        page["isPostLoginRedirect"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+        page["isPostLoginRedirect"] = False
+        page["successfulEnrollmentVerified"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+    def test_voice_identifiers_do_not_unblock_portal_authorization(self):
+        blueprint = load_blueprint()
+        evidence = blueprint["customerData"]["voiceFlowEvidence"]
+        evidence["actionPreservesCallerIdUnchanged"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
 
 if __name__ == "__main__":
     unittest.main()
