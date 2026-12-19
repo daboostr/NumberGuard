@@ -207,9 +207,9 @@ class CloudOutboxTests(unittest.TestCase):
         with patch("numberguard.cloud_outbox.ManagedIdentityCredential") as identity, \
                 patch("numberguard.cloud_outbox.TableServiceClient") as service, \
                 patch.dict("os.environ", {"NUMBERGUARD_MANAGED_IDENTITY_CLIENT_ID":
-                                          "15200250-d06b-4467-8854-9d3963175fc9"}):
+                                          "44444444-4444-4444-8444-444444444444"}):
             box = TableOutbox.connect_managed_identity("validaccount")
-            identity.assert_called_once_with(client_id="15200250-d06b-4467-8854-9d3963175fc9")
+            identity.assert_called_once_with(client_id="44444444-4444-4444-8444-444444444444")
             service.assert_called_once_with(endpoint="https://validaccount.table.core.windows.net",
                                             credential=identity.return_value)
             box.close()

@@ -12,6 +12,6 @@
   ],
   "NotDataActions": [],
   "AssignableScopes": [
-    "/subscriptions/9bc0d2b5-83a3-40d3-9977-8642a9b1c721/resourceGroups/rg-CS_SP2SP"
+    "/subscriptions/<subscription-id>/resourceGroups/<foundry-resource-group>"
   ]
 }

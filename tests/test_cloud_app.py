@@ -104,9 +104,9 @@ class CloudAppTests(unittest.TestCase):
     def test_platform_hostname_is_bound_to_runtime(self):
         env = {"IDENTITY_ENDPOINT": "http://identity", "IDENTITY_HEADER": "runtime",
                "CONTAINER_APP_NAME": "numberguard-demo",
-               "NUMBERGUARD_HOSTNAME": "numberguard-demo.mangoglacier-a7792a79.eastus2.azurecontainerapps.io"}
+               "NUMBERGUARD_HOSTNAME": "numberguard-demo.sampledomain-0a1b2c3d.eastus2.azurecontainerapps.io"}
         self.assertEqual(platform_hostname(env), env["NUMBERGUARD_HOSTNAME"])
-        for change in ({"NUMBERGUARD_HOSTNAME": "other.mangoglacier-a7792a79.eastus2.azurecontainerapps.io"},
+        for change in ({"NUMBERGUARD_HOSTNAME": "other.sampledomain-0a1b2c3d.eastus2.azurecontainerapps.io"},
                        {"NUMBERGUARD_HOSTNAME": "numberguard-demo.evil.example"},
                        {"IDENTITY_HEADER": ""}):
             with self.assertRaises((ValueError, RuntimeError)):
