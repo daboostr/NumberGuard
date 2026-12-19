@@ -110,12 +110,23 @@ def validate_blueprint(blueprint):
 
     enrollment = blueprint["content"]["enrollmentStatus"]
     require(
-        enrollment["authoritativeSource"] is None,
-        "Enrollment status source is unconfirmed.",
+        enrollment["authoritativeStatusColumnKnown"] is True
+        and enrollment["statusColumn"] == "msdyn_voicebiometricsenrollmentstatus",
+        "Known enrollment-status column changed.",
     )
     require(
-        enrollment["display"] == "unavailable-until-source-and-authorization-are-confirmed",
-        "Enrollment status must remain unavailable until its source and authorization are confirmed.",
+        enrollment["observedValue"] == "EnrollSuccess"
+        and enrollment["observedInNumberGuardExecution"] is False,
+        "Observed enrollment status must not be presented as a NumberGuard result.",
+    )
+    require(
+        enrollment["contactOwnershipAndAuthorizationConfirmed"] is False,
+        "Enrollment status ownership and authorization remain unconfirmed.",
+    )
+    require(
+        enrollment["display"]
+        == "unavailable-until-ownership-and-authorization-are-confirmed",
+        "Enrollment status must remain unavailable until ownership and authorization are confirmed.",
     )
     require(
         enrollment["unknownIsNotNotEnrolled"] is True,
@@ -135,6 +146,10 @@ def validate_blueprint(blueprint):
         instructions_page["rendersEnrollmentAndUnenrollmentInstructions"] is True
         and instructions_page["behindPrivateGateway"] is True,
         "Reported private-gateway instruction page behavior changed.",
+    )
+    require(
+        instructions_page["navigationType"] == "standalone",
+        "Instructions page must remain a standalone navigation page.",
     )
     require(
         instructions_page["isPostLoginRedirect"] is False,
@@ -191,8 +206,8 @@ def validate_blueprint(blueprint):
         "Observed authenticate operation changed.",
     )
     require(
-        voice_flow["actionPreservesCallerIdUnchanged"] is False,
-        "Action persistence of callerId is not verified.",
+        voice_flow["actionPreservesCallerIdUnchanged"] is None,
+        "Action persistence of callerId must remain explicitly unknown.",
     )
     require(
         voice_flow["unenrollCallerIdExpression"] == "From.Id"
@@ -207,17 +222,21 @@ def validate_blueprint(blueprint):
     require(voice_flow["voiceAgentChanged"] is False, "This package must not change the voice agent.")
 
     security = blueprint["security"]
+    desired_security = security["desiredBlueprintState"]
     require(
-        security["anonymousDataPrivileges"] == [],
-        "Anonymous data access is not allowed.",
+        desired_security["anonymousDataPrivileges"] == []
+        and desired_security["customerDataPermissions"] == []
+        and desired_security["powerPagesWebApi"] == {"enabled": False, "tables": []}
+        and desired_security["phoneNumberLookupForIdentityOrAuthorization"] is False,
+        "Desired blueprint security state must remain least privilege.",
     )
+    live_security_audit = security["liveAudit"]
     require(
-        security["customerDataPermissions"] == [],
-        "Unmapped customer permissions are not allowed.",
-    )
-    require(
-        security["powerPagesWebApi"] == {"enabled": False, "tables": []},
-        "Power Pages Web API must remain disabled.",
+        live_security_audit["comprehensive"] is False
+        and live_security_audit["anonymousDataPrivileges"] is None
+        and live_security_audit["customerDataPermissions"] is None
+        and live_security_audit["powerPagesWebApi"] is None,
+        "Live permissions must remain explicitly unaudited.",
     )
     require(
         security["phoneNumberLookupForIdentityOrAuthorization"] is False,
@@ -228,8 +247,12 @@ def validate_blueprint(blueprint):
         "No site source was exported.",
     )
     require(
-        blueprint["deployment"]["liveSiteChangedByThisTask"] is False,
-        "This task must not change the live site.",
+        blueprint["deployment"]["liveSiteChangedByThisWorkstream"] is True,
+        "Workstream live changes must be recorded.",
+    )
+    require(
+        len(blueprint["deployment"]["liveChanges"]) == 2,
+        "Expected local sign-in and standalone instruction-page live changes.",
     )
     require(
         blueprint["deployment"]["siteVisibility"] == "private",

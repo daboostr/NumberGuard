@@ -55,6 +55,7 @@
     "instructionsNavigationPage": {
       "exists": true,
       "title": "Voice enrollment instructions",
+      "navigationType": "standalone",
       "rendersEnrollmentAndUnenrollmentInstructions": true,
       "behindPrivateGateway": true,
       "isPostLoginRedirect": false,
@@ -62,8 +63,12 @@
       "successfulEnrollmentVerified": false
     },
     "enrollmentStatus": {
-      "authoritativeSource": null,
-      "display": "unavailable-until-source-and-authorization-are-confirmed",
+      "authoritativeStatusColumnKnown": true,
+      "statusColumn": "msdyn_voicebiometricsenrollmentstatus",
+      "observedValue": "EnrollSuccess",
+      "observedInNumberGuardExecution": false,
+      "contactOwnershipAndAuthorizationConfirmed": false,
+      "display": "unavailable-until-ownership-and-authorization-are-confirmed",
       "unknownIsNotNotEnrolled": true
     }
   },
@@ -83,7 +88,7 @@
       "authenticateCallerIdExpression": "Text(first matching contact.contactid)",
       "authenticateOperation": "VoiceAuthenticate/AuthenticateOperation",
       "observedEnrollSuccessAndWorkItemEvidence": "Two profile customeruniqueid values matched Contact IDs linked by voice work items in a separate workstream; this was not a NumberGuard execution.",
-      "actionPreservesCallerIdUnchanged": false,
+      "actionPreservesCallerIdUnchanged": null,
       "unenrollCallerIdExpression": "From.Id",
       "unenrollIdentityEquivalenceKnown": false,
       "directProfileContactRelationship": false,
@@ -92,11 +97,20 @@
     }
   },
   "security": {
-    "anonymousDataPrivileges": [],
-    "customerDataPermissions": [],
-    "powerPagesWebApi": {
-      "enabled": false,
-      "tables": []
+    "desiredBlueprintState": {
+      "anonymousDataPrivileges": [],
+      "customerDataPermissions": [],
+      "powerPagesWebApi": {
+        "enabled": false,
+        "tables": []
+      },
+      "phoneNumberLookupForIdentityOrAuthorization": false
+    },
+    "liveAudit": {
+      "comprehensive": false,
+      "anonymousDataPrivileges": null,
+      "customerDataPermissions": null,
+      "powerPagesWebApi": null
     },
     "phoneNumberLookupForIdentityOrAuthorization": false,
     "authorizationBoundary": "Power Pages table permissions and confirmed Dataverse relationships; never browser-side filtering"
@@ -105,7 +119,11 @@
     "targetEnvironment": null,
     "websiteId": null,
     "siteSourceExported": false,
-    "liveSiteChangedByThisTask": false,
+    "liveSiteChangedByThisWorkstream": true,
+    "liveChanges": [
+      "Enabled Local sign in in the Power Pages Security UI.",
+      "Created the standalone Voice enrollment instructions navigation page."
+    ],
     "siteVisibility": "private",
     "siblingLoginPageStatus": 503,
     "siblingRegistrationPageStatus": 503

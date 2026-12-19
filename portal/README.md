@@ -11,9 +11,11 @@ is not accepted by `pac pages upload`.
 The portal is separate from the carrier-operations dashboard and synthetic
 agent workflow. It does not initiate, approve, or execute a SIM or port-out
 operation. The live configuration facts below were independently verified and
-reported by the owner. This task changed documentation only; it did not change
-the live site, identity providers, gateway, Dataverse environment, or voice
-agent.
+reported by the owner. This workstream enabled Local sign in in the Power Pages
+Security UI and created the standalone Voice enrollment instructions navigation
+page. It did not change the Microsoft Entra provider, private gateway, Dataverse
+environment, or voice agent. Current changes in this checkout are documentation
+and validation only.
 
 ## What this blueprint specifies
 
@@ -28,12 +30,16 @@ agent.
 - When enrollment cannot be authoritatively verified, show an unavailable or
   unknown state (or omit the status). Never render “not enrolled” just because
   no matching profile row was found.
-- Grant no anonymous or customer data-table privileges and expose no Dataverse
-  table through the Power Pages Web API until the required record mappings and
-  server-side permissions have been reviewed.
+- The **desired blueprint state** is no anonymous or customer data-table
+  privileges and no Dataverse table exposed through the Power Pages Web API
+  until the required record mappings and server-side permissions have been
+  reviewed. The live site's permissions and Web API configuration have not been
+  comprehensively audited; do not treat these desired values as verified live
+  controls.
 - Keep number lists and enrollment status absent until their authoritative
-  Dataverse table and contact relationship are confirmed. Empty or unavailable
-  data must not be presented as “not enrolled.”
+  Contact ownership/mapping and safe authorization are confirmed. The
+  authoritative status column is known; empty or unavailable data must not be
+  presented as “not enrolled.”
 
 ## Known platform and security limits
 
@@ -65,8 +71,9 @@ agent.
   authentication or registration.
 - A separate navigation page titled **Voice enrollment instructions** renders
   enrollment and unenrollment call instructions behind the private gateway. It
-  is not a post-login redirect. No call was made and successful enrollment was
-  not verified; this page is instructions, not enrollment evidence.
+  is a standalone navigation page, not a post-login redirect. No call was made
+  and successful enrollment was not verified; this page is instructions, not
+  enrollment evidence.
 - In a limited review of demo data, two `EnrollSuccess` profile-ID strings
   equaled Contact GUIDs. This is a candidate mapping signal only: the
   authentication profile uses a string identifier with no direct Contact
@@ -84,10 +91,17 @@ agent.
   authenticate identifier is unknown. These observations do not establish a
   direct profile-to-Contact relationship or portal authorization. No voice
   agent changes were made.
+- The Dataverse enrollment-status column
+  `msdyn_voicebiometricsenrollmentstatus` is known, and `EnrollSuccess` was
+  observed in the sampled separate-workstream evidence described above. This
+  identifies a candidate status source/value, **not** proof that a
+  NumberGuard enrollment occurred, that the value is current for the signed-in
+  Contact, or that the portal can safely disclose it. The ownership/mapping and
+  authorization relationship remains unproven.
 - A zero-match lookup does not prove that a person is not enrolled. Until the
-  authoritative status source and identity/ownership links are confirmed, the
-  portal must display status as unavailable/unknown or omit it, and must not
-  expose subscriber numbers.
+  signed-in Contact's ownership/mapping and access are verified, the portal
+  must display status as unavailable/unknown or omit it, and must not expose
+  subscriber numbers.
 
 1. **Private-site access is organization-gated.** Power Pages private-site
    visibility is intended to restrict preview access to makers and organization
@@ -117,12 +131,16 @@ agent.
    Liquid query, or client-side filter as a substitute. Grant access only after
    the actual relationship is verified and a server-enforced table permission
    is configured for the intended customer role.
-6. **No authoritative voice-enrollment status source is confirmed.** Do not
-   add an enrollment checkbox, seed a value, infer completion from registration,
-   or claim that the call-in number updates a record. Render unknown/unavailable
-   or omit status until its authoritative evidence source, relationship,
-   authorization, and update path are identified and tested. Never turn absence
-   of a matching row into a “not enrolled” result.
+6. **The authoritative status column is known, but safe ownership and
+   disclosure are unproven.** The `msdyn_voicebiometricsenrollmentstatus`
+   column and sampled
+   `EnrollSuccess` value are known. They do not prove a NumberGuard enrollment,
+   a current enrollment for the signed-in user, or an authorized Contact-to-
+   profile relationship. Do not expose the column or seed/infer a status in the
+   portal until the source, relationship, authorization, and update path have
+   been validated. Render unknown/unavailable or omit status when it cannot be
+   safely resolved. Never turn a zero match or unavailable lookup into “not
+   enrolled.”
 7. **Voice-topic identifiers are not a proven portal mapping.** The observed
    authenticate-topic input expression and separate-workstream profile/work
    item evidence do not demonstrate that a NumberGuard call creates or updates
@@ -181,17 +199,20 @@ this blueprint or run a deployment against a live site.
    define least-privilege, server-enforced table permissions and test both
    authorized access and cross-contact denial. Do not create a global table
    permission.
-7. Identify and validate the authoritative enrollment-status source and its
-   lifecycle. Test unavailable, unknown, and zero-match cases without displaying
-   “not enrolled” or exposing records.
-8. Keep the site private and do not upload, publish, or change identity or
-   visibility settings without separate owner approval. Private visibility is
-   organization-gated; external-customer access remains a separate identity
-   and visibility decision.
+7. Validate the authoritative enrollment-status column's value semantics and
+   lifecycle. The column name is known, but its relationship to the signed-in
+   Contact and safe disclosure are not. Test unavailable, unknown, and
+   zero-match cases without displaying “not enrolled” or exposing records.
+8. Keep the site private. Before exposing customer data or promoting the site,
+   verify the effective authentication, page, table, and Web API controls
+   against the intended access design. Private visibility is organization-
+   gated; external-customer access remains a separate identity and visibility
+   decision.
 
 The required enrollment copy is in `portal-blueprint.json`. A maker can place
 that copy on a static page, but must not add a status indicator or claim of
-completion until an authoritative source and access relationship are confirmed.
+completion until the known status column's ownership, current value, and
+authorized access relationship are confirmed.
 
 ## Remaining blockers before a customer portal is reproducible
 
@@ -205,15 +226,19 @@ completion until an authoritative source and access relationship are confirmed.
 - Confirm stable authentication-to-Contact mapping and an authoritative
   Contact-to-subscriber relationship; design and test server-side authorization
   with cross-contact denial. No global table permissions.
-- Confirm the enrollment source, the meaning of `EnrollSuccess`, and the
-  supported relationship/update path. Verify whether the authenticate action
-  persists its `callerId` unchanged and whether unenrollment `From.Id` is
-  equivalent. These voice-agent semantics remain unresolved; do not edit the
-  agent. Until then, status is unavailable/unknown or omitted; zero matches do
-  not mean not enrolled.
-- Decide, with separate approval, how external customers will access a site
-  while preserving appropriate identity controls. Private-site visibility
-  remains unchanged for this deliverable.
+- Confirm the meaning and lifecycle of `EnrollSuccess`, and the supported
+  relationship/update path for the known status column
+  `msdyn_voicebiometricsenrollmentstatus`. Safe Contact ownership and disclosure
+  are unproven. Verify whether the authenticate action persists its `callerId`
+  unchanged and whether unenrollment `From.Id` is equivalent; both remain
+  unknown. Do not edit the voice agent. Until the data is safely authorized,
+  status is unavailable/unknown or omitted; zero matches do not mean not
+  enrolled.
+- Verify the live site's effective page, table, and Web API permissions; the
+  no-privilege/no-Web-API values in the JSON are desired blueprint settings,
+  not a comprehensive live security audit.
+- Determine how external customers can access a site that remains private while
+  preserving appropriate identity controls.
 
 ## Local checks
 
