@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewable-blueprint-not-deployed",
+  "site": {
+    "displayName": "NumberGuard Customer Portal",
+    "visibility": "private",
+    "dataModel": null
+  },
+  "authentication": {
+    "localLogin": true,
+    "externalLogin": true,
+    "registration": {
+      "enabled": true,
+      "openRegistration": true,
+      "invitationRegistration": false,
+      "captcha": true,
+      "fields": [
+        {
+          "entityLogicalName": "contact",
+          "attributeLogicalName": "telephone1",
+          "label": "Business Phone",
+          "required": true,
+          "verification": "none"
+        }
+      ]
+    },
+    "scope": "demonstration-only"
+  },
+  "content": {
+    "voiceEnrollmentInstructions": "For the NumberGuard voice-biometric enrollment or unenrollment flow, call 1-833-269-4190. This instruction does not verify that a call occurred or that enrollment completed.",
+    "enrollmentStatus": {
+      "authoritativeSource": null,
+      "display": "disabled-until-source-is-confirmed"
+    }
+  },
+  "customerData": {
+    "numberTableLogicalName": null,
+    "contactOwnershipRelationship": null,
+    "ownershipModel": "unconfirmed",
+    "numberDisplay": "disabled-until-relationship-is-confirmed"
+  },
+  "security": {
+    "anonymousDataPrivileges": [],
+    "customerDataPermissions": [],
+    "powerPagesWebApi": {
+      "enabled": false,
+      "tables": []
+    },
+    "phoneNumberLookupForIdentityOrAuthorization": false,
+    "authorizationBoundary": "Power Pages table permissions and confirmed Dataverse relationships; never browser-side filtering"
+  },
+  "deployment": {
+    "targetEnvironment": null,
+    "websiteId": null,
+    "siteSourceExported": false,
+    "liveSiteChanged": false
+  }
+}

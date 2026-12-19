@@ -1,0 +1,30 @@
+import unittest
+
+from portal.validate_blueprint import load_blueprint, validate_blueprint
+
+
+class PortalBlueprintTests(unittest.TestCase):
+    def test_requested_demo_configuration_and_fail_closed_gates(self):
+        validate_blueprint(load_blueprint())
+
+    def test_number_records_remain_unavailable_without_confirmed_mapping(self):
+        blueprint = load_blueprint()
+        blueprint["customerData"]["contactOwnershipRelationship"] = "contact_phone"
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+    def test_enrollment_status_cannot_be_enabled_without_authoritative_source(self):
+        blueprint = load_blueprint()
+        blueprint["content"]["enrollmentStatus"]["display"] = "enabled"
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+    def test_phone_number_cannot_become_authorization_key(self):
+        blueprint = load_blueprint()
+        blueprint["security"]["phoneNumberLookupForIdentityOrAuthorization"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+
+if __name__ == "__main__":
+    unittest.main()
