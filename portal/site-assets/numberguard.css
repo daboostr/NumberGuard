@@ -1,0 +1,39 @@
+.ng { --ng-ink: #17283e; --ng-muted: #41536a; --ng-blue: #075bb3; --ng-border: #cfdae6; color: var(--ng-ink); font-family: "Segoe UI", Arial, sans-serif; font-size: 16px; line-height: 1.6; }
+.ng *, .ng *::before, .ng *::after { box-sizing: border-box; }
+.ng a { color: #0755a3; text-decoration: underline; text-underline-offset: .15em; }
+.ng a:focus-visible, .ng button:focus-visible, .ng input:focus-visible { outline: 3px solid #ec9d18; outline-offset: 3px; }
+.ng h1, .ng h2, .ng h3 { color: var(--ng-ink); line-height: 1.18; }
+.ng h1 { font-size: clamp(2.2rem, 5vw, 3.75rem); margin: .25em 0; letter-spacing: -.035em; }
+.ng h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
+.ng h3 { font-size: 1.15rem; }
+.ng-container { width: min(100% - 2.5rem, 72rem); margin: 0 auto; }
+.ng-narrow { max-width: 52rem; }
+.ng-section { padding-top: 3.5rem; padding-bottom: 4.5rem; }
+.ng-hero { padding: clamp(4rem, 8vw, 7rem) 0; background: linear-gradient(125deg, #edf5ff 0%, #f8fbff 65%, #e5f7f4 100%); border-bottom: 1px solid var(--ng-border); }
+.ng-hero .ng-container { max-width: 72rem; }
+.ng-eyebrow { color: #086364; font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.ng-lead { color: var(--ng-muted); font-size: 1.2rem; max-width: 45rem; }
+.ng-actions, .ng-toolbar, .ng-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; }
+.ng-toolbar { justify-content: space-between; margin: 2rem 0 1rem; }
+.ng-button { display: inline-block; padding: .7rem 1.15rem; border: 2px solid var(--ng-blue); border-radius: .4rem; font-weight: 700; text-align: center; text-decoration: none !important; }
+.ng .ng-button--primary { background: var(--ng-blue); color: #fff; }
+.ng .ng-button--primary:hover { background: #034782; border-color: #034782; }
+.ng .ng-button--secondary { background: #fff; color: #0755a3; }
+.ng-note { color: var(--ng-muted); font-size: .9rem; }
+.ng-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; list-style: none; padding: 0; margin: 2rem 0; }
+.ng-steps li, .ng-empty, .ng-notice, .ng-callout { padding: 1.4rem; border: 1px solid var(--ng-border); border-radius: .7rem; background: #fff; }
+.ng-step-number { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #ddedff; color: #064d96; font-weight: 700; }
+.ng-callout { background: #edf8f7; border-color: #9dcfc9; margin: 2rem 0; }
+.ng-notice { background: #f3f7fc; margin: 1.5rem 0; }
+.ng-table-wrap { overflow-x: auto; border: 1px solid var(--ng-border); border-radius: .6rem; }
+.ng-table { width: 100%; border-collapse: collapse; text-align: left; }
+.ng-table th, .ng-table td { padding: .9rem 1rem; border-bottom: 1px solid var(--ng-border); vertical-align: top; overflow-wrap: anywhere; }
+.ng-table th { background: #edf3fa; }
+.ng-table tbody tr:last-child td { border-bottom: 0; }
+.ng-status { display: inline-block; padding: .2rem .55rem; background: #f1f3f5; color: #334154; border-radius: 1rem; font-size: .85rem; font-weight: 600; }
+.ng-status--verified { color: #075b42; background: #d7f3e5; }
+.ng-pagination { margin: 1rem 0; }
+.ng-instructions li { margin-bottom: .75rem; }
+.ng-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.ng [hidden] { display: none !important; }
+@media (max-width: 700px) { .ng-steps { grid-template-columns: 1fr; } .ng-section { padding-top: 2.5rem; } .ng-table { min-width: 42rem; } }

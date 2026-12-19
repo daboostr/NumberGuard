@@ -1,0 +1,93 @@
+{
+  "status": "partially-deployed-customer-authentication-unverified",
+  "scope": "synthetic-demo-only",
+  "visibility": "private",
+  "dataModel": "enhanced",
+  "table": {
+    "logicalName": "ng_registeredphone",
+    "entitySetName": "ng_registeredphones",
+    "ownershipType": "OrganizationOwned",
+    "primaryId": "ng_registeredphoneid",
+    "columns": {
+      "ng_name": "required text, max 100",
+      "ng_phonenumber": "required text, max 32",
+      "ng_device": "self-reported text, max 160",
+      "ng_contact": "required contact lookup, immutable portal owner",
+      "ng_voicecontact": "read-only contact lookup; unused and null",
+      "ng_enrollmentstatus": "read-only text; Unknown",
+      "ng_evidencecheckedon": "read-only DateTime; null without evidence"
+    },
+    "contactRelationship": "ng_contact_registeredphone_ng_contact"
+  },
+  "tablePermissions": [
+    {
+      "table": "ng_registeredphone",
+      "scope": "Contact",
+      "scopeCode": 756150001,
+      "relationship": "ng_contact_registeredphone_ng_contact",
+      "role": "Authenticated Users",
+      "privileges": ["Read", "Create", "Append"],
+      "deniedPrivileges": ["Write", "Delete", "AppendTo"]
+    },
+    {
+      "table": "contact",
+      "scope": "Self",
+      "scopeCode": 756150004,
+      "role": "Authenticated Users",
+      "privileges": ["Read", "AppendTo"],
+      "deniedPrivileges": ["Create", "Write", "Delete", "Append"]
+    }
+  ],
+  "nativeForm": {
+    "name": "NumberGuard Add Phone",
+    "formName": "NumberGuard Phone Registration",
+    "mode": "Insert",
+    "modeCode": 100000000,
+    "entityPermissionsEnabled": true,
+    "associateCurrentPortalUser": true,
+    "targetEntityPortalUserLookupAttribute": "ng_contact",
+    "visibleInputs": ["ng_name", "ng_phonenumber", "ng_device"],
+    "redirectUrl": "/my-numbers/",
+    "customJavaScriptSource": "site-assets/numberguard-form-validation.js",
+    "customJavaScriptAttribute": "mspp_registerstartupscript",
+    "nativeComponentJsonKey": "registerstartupscript"
+  },
+  "pages": [
+    {"route": "/", "source": "site-assets/home.html", "customerAuthenticationRequired": false},
+    {"route": "/my-numbers/", "source": "site-assets/dashboard.html", "customerAuthenticationRequired": true},
+    {"route": "/add-phone/", "source": "site-assets/add-number.html", "customerAuthenticationRequired": true},
+    {"route": "/voice-enrollment-instructions/", "source": "site-assets/instructions.html", "customerAuthenticationRequired": false}
+  ],
+  "plugin": {
+    "assembly": "NumberGuard.Plugins",
+    "version": "1.0.0.0",
+    "publicKeyToken": "674a73a0b549b03d",
+    "type": "NumberGuard.Plugins.GuardWrites",
+    "messages": ["Create", "Update"],
+    "entity": "ng_registeredphone",
+    "stage": "PreOperation",
+    "stageCode": 20,
+    "mode": "Synchronous",
+    "modeCode": 0,
+    "runAs": "Calling User",
+    "unsecureConfiguration": "",
+    "syntheticRange": ["+12025550100", "+12025550199"],
+    "createsShadowContacts": false,
+    "readsBiometricProfiles": false,
+    "makesCalls": false
+  },
+  "webApiEnabledForRegisteredPhones": false,
+  "frontendActivationFlags": [],
+  "enrollmentEvidence": "Unknown; no verified per-number status source",
+  "verification": {
+    "homepageRendered": true,
+    "anonymousDashboardRedirectsToSignIn": true,
+    "customerLoginVerified": false,
+    "nativeFormSubmissionVerified": false,
+    "crossContactPortalDenialVerified": false,
+    "additionalNumberCallRoutingVerified": false,
+    "telephoneCallMade": false,
+    "voiceAgentChanged": false,
+    "endToEndReady": false
+  }
+}

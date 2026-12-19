@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile Condition="'$(AssemblyOriginatorKeyFile)' == ''">NumberGuard.Demo.snk</AssemblyOriginatorKeyFile>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.59" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="RequireSigningKey" BeforeTargets="CoreCompile" Condition="!Exists('$(AssemblyOriginatorKeyFile)')">
+    <Error Text="Signing key not found: $(AssemblyOriginatorKeyFile). For a new local development identity, run portal\backend\generate-dev-key.ps1; for an existing deployment, securely use its original key." />
+  </Target>
+</Project>

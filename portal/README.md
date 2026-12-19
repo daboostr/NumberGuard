@@ -1,12 +1,54 @@
 # NumberGuard Power Pages portal
 
-This folder is a reviewable, reproducible **configuration blueprint** for a
-Power Pages customer portal. It is intentionally not an exported Power Pages
-site package: the live site is reported as using the enhanced data model, but
-its target identifiers, exported source, and customer record relationships are
-not part of this package. The JSON file records the requested starting
-configuration, independently verified live findings, and fail-closed gates; it
-is not accepted by `pac pages upload`.
+This folder contains the authored customer portal assets, signed-plugin source,
+offline deployment checks, and the historical starting blueprint. It is not a
+`pac pages upload` export or an importable Dataverse solution.
+
+## Current implementation status
+
+The private enhanced-model site now has an actual **Register -> Add Phone Number
+-> Call to request voice enrollment** homepage instead of simulated progress.
+`site-assets/` contains the deployed home, `/my-numbers/`, `/add-phone/`, and
+voice-instruction templates. The dashboard displays registered numbers and
+self-reported device labels; voice enrollment remains **Unknown / Not verified**.
+There are no frontend activation flags.
+
+The deployed `ng_registeredphone` table has a real Contact ownership relationship.
+The native `NumberGuard Add Phone` form associates `ng_contact` with the current
+portal user on insert, without exposing that lookup as an input. Authenticated
+Contact-scoped permissions permit read/create/append, not update/delete.
+Authenticated page rules protect the dashboard and add-phone routes; anonymous
+dashboard access was observed redirecting to sign-in. The Power Pages Web API
+was not enabled for this table.
+
+`backend/` supplies the signed validation-only `NumberGuard.Plugins.GuardWrites`
+assembly. Its deployed synchronous Create/Update PreOperation steps validate
+demo-number input and prevent owner/evidence reassignment. Blank configuration
+accepts only the synthetic range `+12025550100` through `+12025550199`.
+It creates no shadow Contacts, reads no biometric profiles, and makes no calls.
+
+**Not complete:** customer Entra authentication returned HTTP 500 at the external
+callback. Duplicate demo-contact email matches were observed, but the exact
+callback cause is not established; no existing identity records were changed.
+Local signup still requires native CAPTCHA and email confirmation, neither of
+which was bypassed. A real customer session, native-form submission, and
+cross-contact portal isolation remain unverified.
+
+The unchanged voice topic searches only `contact.telephone1`, not the new
+multi-phone table. Additional-number routing and first-call enrollment are not
+verified. Person-level `EnrollSuccess` observations are not per-number ownership
+or protection evidence. No voice agent change or telephone call was made.
+Consequently, this portal is **partially deployed, not end-to-end demo-ready**.
+
+`deployment-manifest.json` records the schema/security/form/plugin contract
+without customer records or tenant-specific identifiers. Review the manifest
+with `deployment-checks/`; its synthetic example fixture is not live verification.
+
+## Historical starting blueprint
+
+`portal-blueprint.json` and its validator retain the initial fail-closed baseline
+for regression coverage. Their "not-deployed" and null-relationship fields
+describe that initial baseline, not the current implementation above.
 
 The portal is separate from the carrier-operations dashboard and synthetic
 agent workflow. It does not initiate, approve, or execute a SIM or port-out
@@ -14,8 +56,8 @@ operation. The live configuration facts below were verified during this
 workstream. This workstream enabled Local sign in in the Power Pages
 Security UI and created the standalone Voice enrollment instructions navigation
 page. It did not change the Microsoft Entra provider, private gateway, Contact
-records, or voice agent. Current changes in this checkout are documentation
-and validation only.
+records, or voice agent. Those initial changes were documentation and validation
+only; the current implementation and its remaining gates are described above.
 
 ## What this blueprint specifies
 

@@ -1,0 +1,28 @@
+<div class="ng">
+  <section class="ng-hero">
+    <div class="ng-container">
+      <p class="ng-eyebrow">NumberGuard customer portal</p>
+      <h1>Get started with NumberGuard.</h1>
+      <p class="ng-lead">Register, add a phone number, and call to request voice enrollment.</p>
+      <div class="ng-actions">
+        {% if user %}
+          <a class="ng-button ng-button--primary" href="/my-numbers/">Go to my dashboard</a>
+        {% else %}
+          <a class="ng-button ng-button--primary" href="/Account/Login/Register">Register</a>
+          <a class="ng-button ng-button--secondary" href="/Account/Login">Sign in</a>
+        {% endif %}
+      </div>
+      <p class="ng-note">This is a demonstration service. Use approved demo information and a number you can call from.</p>
+    </div>
+  </section>
+  <section class="ng-container ng-section" aria-labelledby="ng-how">
+    <p class="ng-eyebrow">Getting started</p>
+    <h2 id="ng-how">Three steps to get started</h2>
+    <ol class="ng-steps">
+      <li><span class="ng-step-number">1</span><h3>Register</h3><p>Create your portal account and sign in.</p></li>
+      <li><span class="ng-step-number">2</span><h3>Add Phone Number</h3><p>On your dashboard, add the number and your own device description. Adding a number does not verify ownership.</p></li>
+      <li><span class="ng-step-number">3</span><h3>Call to request voice enrollment</h3><p>Call <a href="tel:+18332694190">1-833-269-4190</a> <strong>from the number you added</strong> and ask to enroll in voice biometrics.</p></li>
+    </ol>
+    <div class="ng-callout"><h2>Demonstration limitation</h2><p>Added numbers are pending verification; they are not protected and their devices are not enrolled. The voice service currently matches a contact's business phone, not this list. Routing for additional numbers is not yet verified, so enrollment may not succeed on the first call.</p><p><a href="/voice-enrollment-instructions/">Read the enrollment instructions</a>.</p></div>
+  </section>
+</div>

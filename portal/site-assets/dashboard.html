@@ -1,0 +1,59 @@
+<div class="ng">
+  <section class="ng-container ng-section">
+    <p class="ng-eyebrow">Your NumberGuard account</p>
+    <h1>My dashboard</h1>
+    {% if user %}
+      <p class="ng-lead">View and add phone numbers. Added numbers are pending verification; they are not protected and their devices are not enrolled.</p>
+        {% assign ng_page = request.params['ng_page'] | default: '1' | plus: 0 %}
+        {% if ng_page < 1 %}{% assign ng_page = 1 %}{% endif %}
+        {% if ng_page > 1000 %}{% assign ng_page = 1000 %}{% endif %}
+        {% fetchxml ng_numbers %}
+          <fetch count="50" page="{{ ng_page }}">
+            <entity name="ng_registeredphone">
+              <attribute name="ng_registeredphoneid"></attribute>
+              <attribute name="ng_name"></attribute>
+              <attribute name="ng_phonenumber"></attribute>
+              <attribute name="ng_device"></attribute>
+              <order attribute="ng_registeredphoneid"></order>
+              <filter type="and">
+                <condition attribute="ng_contact" operator="eq" value="{{ user.id | escape }}"></condition>
+              </filter>
+            </entity>
+          </fetch>
+        {% endfetchxml %}
+        <div class="ng-toolbar"><h2>My phone numbers</h2><a class="ng-button ng-button--primary" href="/add-phone/">Add phone number</a></div>
+        {% if ng_numbers.results.entities.size > 0 %}
+          <div class="ng-table-wrap">
+            <table class="ng-table">
+              <caption class="ng-sr-only">Phone numbers associated with your account</caption>
+              <thead><tr><th scope="col">Label</th><th scope="col">Phone number</th><th scope="col">Device (provided by you)</th><th scope="col">Number status</th><th scope="col">Voice enrollment evidence</th></tr></thead>
+              <tbody>
+                {% for number in ng_numbers.results.entities %}
+                  <tr>
+                    <td>{{ number.ng_name | escape }}</td>
+                    <td>{{ number.ng_phonenumber | escape }}</td>
+                    <td>{{ number.ng_device | default: 'Not provided' | escape }}</td>
+                    <td><span class="ng-status">Pending verification</span></td>
+                    <td><span class="ng-status">Unknown / Not verified</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% elsif ng_page == 1 %}
+          <div class="ng-empty"><h3>No phone numbers yet</h3><p>Add a number to get started.</p></div>
+        {% else %}
+          <div class="ng-empty"><p>No phone numbers on this page.</p></div>
+        {% endif %}
+        <nav class="ng-pagination" aria-label="Phone number pages">
+          {% if ng_page > 1 %}{% assign ng_previous = ng_page | minus: 1 %}<a href="?ng_page={{ ng_previous }}">Previous</a>{% endif %}
+          <span>Page {{ ng_page }}</span>
+          {% if ng_numbers.results.more_records and ng_page < 1000 %}{% assign ng_next = ng_page | plus: 1 %}<a href="?ng_page={{ ng_next }}">Next</a>{% endif %}
+        </nav>
+      <aside class="ng-callout"><h2>Call to request voice enrollment</h2><p>Call <a href="tel:+18332694190">1-833-269-4190</a> <strong>from the number you added</strong> and ask to enroll in voice biometrics.</p><p>For this demonstration, the voice service matches a contact's business phone, not this list. Routing for additional numbers is not yet verified, so enrollment may not succeed on the first call. <a href="/voice-enrollment-instructions/">See all instructions</a>.</p></aside>
+      <p class="ng-note">Demonstration service: use approved demo information and a number you can call from.</p>
+    {% else %}
+      <div class="ng-notice"><h2>Sign in to continue</h2><p>Your dashboard is available after you sign in.</p><a class="ng-button ng-button--primary" href="/Account/Login">Sign in</a></div>
+    {% endif %}
+  </section>
+</div>
