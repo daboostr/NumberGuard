@@ -1,0 +1,17 @@
+{
+  "Name": "NumberGuard synthetic agent invoker",
+  "IsCustom": true,
+  "Description": "Read and invoke NumberGuard agents; Foundry also requires agents/write, which can authorize agent modification.",
+  "Actions": [],
+  "NotActions": [],
+  "DataActions": [
+    "Microsoft.CognitiveServices/accounts/AIServices/agents/read",
+    "Microsoft.CognitiveServices/accounts/AIServices/agents/write",
+    "Microsoft.CognitiveServices/accounts/AIServices/responses/write",
+    "Microsoft.CognitiveServices/accounts/OpenAI/responses/write"
+  ],
+  "NotDataActions": [],
+  "AssignableScopes": [
+    "/subscriptions/9bc0d2b5-83a3-40d3-9977-8642a9b1c721/resourceGroups/rg-CS_SP2SP"
+  ]
+}

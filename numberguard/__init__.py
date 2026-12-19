@@ -1,0 +1,1 @@
+"""Synthetic NumberGuard accelerator application."""

@@ -1,0 +1,98 @@
+{
+  "scope": "Synthetic NG-TAC/0.1.1-draft structural bytes only; not authority or full G-CONTRACT",
+  "sim": {
+    "id": "V-CAN-01",
+    "canonical": "{\"account_id\":\"account-one\",\"contract_version\":\"NG-TAC/0.1.1-draft\",\"created_at\":1000,\"customer_subject_ref\":{\"generation_id\":\"g-one\",\"record_id\":\"customer-link\",\"record_version\":1},\"exact_change\":{\"activation_kind\":\"esim\",\"line_id\":\"line-one\",\"new_line_status\":\"active\",\"new_sim_profile_id\":\"sim-new\",\"new_sim_profile_version\":1,\"old_line_status\":\"active\",\"old_sim_binding_id\":\"binding-old\",\"old_sim_binding_version\":1},\"execution_audience\":\"carrier-simulator\",\"expected_resources\":[{\"resource_id\":\"account-one\",\"resource_kind\":\"account_security\",\"version\":1},{\"resource_id\":\"line-one\",\"resource_kind\":\"line\",\"version\":1},{\"resource_id\":\"sim-new\",\"resource_kind\":\"sim_profile\",\"version\":1},{\"resource_id\":\"sim-old\",\"resource_kind\":\"sim_profile\",\"version\":1},{\"resource_id\":\"subscriber-one\",\"resource_kind\":\"subscriber_security\",\"version\":1}],\"generation_id\":\"g-one\",\"initiator_person_ref\":{\"generation_id\":\"g-one\",\"record_id\":\"p-customer\",\"record_version\":1},\"initiator_principal_ref\":{\"generation_id\":\"g-one\",\"record_id\":\"a-customer\",\"record_version\":1},\"operation\":\"SIM_REPLACE\",\"operation_version\":1,\"origin_channel\":\"online\",\"policy_profile_version\":\"synthetic-high-risk/0.1\",\"predecessor_transaction_ref\":null,\"purpose\":\"customer_replacement\",\"representative_ref\":null,\"request_version\":1,\"security_domain_id\":\"carrier-domain-one\",\"security_scope_id\":\"scope-one\",\"source_line_id\":\"line-one\",\"subscriber_id\":\"subscriber-one\",\"transaction_deadline\":1801000,\"transaction_id\":\"t-vector-one\"}",
+    "sha256": "1093f0aee5fac3b9c29518a800ae714b877fdf78279fd3e55555501358135d3d",
+    "digest_provenance": "Contract section 3.6 reports independent Python and .NET agreement; tests also use an independent reference SHA-256."
+  },
+  "ref": {
+    "input": {"record_version": 1, "record_id": "customer-link", "generation_id": "g-one"},
+    "canonical": "{\"generation_id\":\"g-one\",\"record_id\":\"customer-link\",\"record_version\":1}"
+  },
+  "derived_intents": [
+    {
+      "id": "V-PORT-STRUCTURE-01",
+      "replace": {
+        "transaction_id": "t-port-one",
+        "operation": "PORT_OUT",
+        "purpose": "customer_port_out",
+        "exact_change": {
+          "line_id": "line-one",
+          "old_port_state": "none",
+          "old_port_state_version": 1,
+          "receiving_carrier_id": "carrier-two",
+          "receiving_account_id": "receiving-account",
+          "destination_route_id": "route-one",
+          "destination_route_version": 1,
+          "transfer_mode": "simulated_accept",
+          "new_port_state": "accepted"
+        },
+        "expected_resources": [
+          {"resource_kind": "subscriber_security", "resource_id": "subscriber-one", "version": 1},
+          {"resource_kind": "port_destination", "resource_id": "route-one", "version": 1},
+          {"resource_kind": "line", "resource_id": "line-one", "version": 1},
+          {"resource_kind": "account_security", "resource_id": "account-one", "version": 1}
+        ]
+      },
+      "sha256": "8600fd876f2a11571aa57d658bc6a4aeefeb46ceb70258af6c383064e65453f8",
+      "limitation": "No trusted route/carrier/account registry exists in this fixture package; proves closed shape and bytes, not eligibility or authorization."
+    },
+    {
+      "id": "V-REP-STRUCTURE-01",
+      "replace": {
+        "transaction_id": "t-representative-one",
+        "representative_ref": {"generation_id": "g-one", "record_id": "delegation-one", "record_version": 1}
+      },
+      "sha256": "f8083484c69cc711e9c682e67673033bf2108b82b706a4cf4595e95181e0d0c7",
+      "limitation": "Ref changes digest only. No delegation record/proof schema or registry supplied: valid, expired, wrong-action, wrong-customer and revoked delegation decisions remain untested."
+    }
+  ],
+  "invalid_parser": [
+    {"id": "duplicate-root-equal", "find": "\"request_version\":1", "replace": "\"request_version\":1,\"request_version\":1"},
+    {"id": "duplicate-nested-equal", "find": "\"activation_kind\":\"esim\"", "replace": "\"activation_kind\":\"esim\",\"activation_kind\":\"esim\""},
+    {"id": "duplicate-escaped-name", "find": "\"request_version\":1", "replace": "\"request_version\":1,\"\\u0072equest_version\":1"},
+    {"id": "unknown-root", "find": "\"request_version\":1", "replace": "\"approved\":true,\"request_version\":1"},
+    {"id": "unknown-nested", "find": "\"activation_kind\":\"esim\"", "replace": "\"approved\":true,\"activation_kind\":\"esim\""},
+    {"id": "nonnullable", "find": "\"operation_version\":1", "replace": "\"operation_version\":null"},
+    {"id": "string-version", "find": "\"request_version\":1", "replace": "\"request_version\":\"1\""},
+    {"id": "float-version", "find": "\"request_version\":1", "replace": "\"request_version\":1.0"},
+    {"id": "exponent-version", "find": "\"request_version\":1", "replace": "\"request_version\":1e0"},
+    {"id": "boolean-version", "find": "\"request_version\":1", "replace": "\"request_version\":true"},
+    {"id": "zero-version", "find": "\"old_sim_binding_version\":1", "replace": "\"old_sim_binding_version\":0"},
+    {"id": "overflow-version", "find": "\"old_sim_binding_version\":1", "replace": "\"old_sim_binding_version\":2147483648"},
+    {"id": "unsupported-operation-version", "find": "\"operation_version\":1", "replace": "\"operation_version\":2"},
+    {"id": "nonascii", "find": "\"account_id\":\"account-one\"", "replace": "\"account_id\":\"account-é\""},
+    {"id": "escaped-nonascii", "find": "\"account_id\":\"account-one\"", "replace": "\"account_id\":\"account-\\u00e9\""},
+    {"id": "control-string", "find": "\"account_id\":\"account-one\"", "replace": "\"account_id\":\"account-\\n\""},
+    {"id": "uppercase-id", "find": "\"account_id\":\"account-one\"", "replace": "\"account_id\":\"Account-one\""},
+    {"id": "operation-case", "find": "\"operation\":\"SIM_REPLACE\"", "replace": "\"operation\":\"sim_replace\""},
+    {"id": "unknown-channel", "find": "\"origin_channel\":\"online\"", "replace": "\"origin_channel\":\"email\""},
+    {"id": "unknown-purpose", "find": "\"purpose\":\"customer_replacement\"", "replace": "\"purpose\":\"other\""},
+    {"id": "nan", "find": "\"created_at\":1000", "replace": "\"created_at\":NaN"},
+    {"id": "infinity", "find": "\"created_at\":1000", "replace": "\"created_at\":Infinity"},
+    {"id": "negative-tick", "find": "\"created_at\":1000", "replace": "\"created_at\":-1"},
+    {"id": "negative-zero", "find": "\"created_at\":1000", "replace": "\"created_at\":-0"},
+    {"id": "overflow-tick", "find": "\"created_at\":1000", "replace": "\"created_at\":9223372036854775808"},
+    {"id": "leading-zero", "find": "\"created_at\":1000", "replace": "\"created_at\":01000"},
+    {"id": "signed-plus", "find": "\"created_at\":1000", "replace": "\"created_at\":+1000"}
+  ],
+  "blocked_vectors": [
+    {
+      "id": "V-PROTECTIVE-BINDING",
+      "reason": "Section 9.0 gives logical contents, not exact serialized field names, per-purpose required/nullable fields, target union, scope/resource representation or digest prefix. No complete protective wire/hash vector invented."
+    },
+    {
+      "id": "V-AUDIT-DIGEST",
+      "reason": "Section 11.1 gives grouped logical contents and prefix, not exact event field names/types, per-family required/nullable fields, complete decision enums or array layout. No complete audit wire/hash vector invented."
+    },
+    {
+      "id": "V-REP-AUTHORITY",
+      "reason": "Delegation and acting-for proof need trusted record schemas and current registry authority; representative Ref shape alone cannot prove their validity."
+    },
+    {
+      "id": "V-SEMANTIC-REGISTRY",
+      "reason": "Intent bytes cannot prove account/subscriber/line ownership, binding-old to sim-old mapping, complete derived resources, target eligibility, route relations or present authorization. Boundary checks remain required."
+    }
+  ]
+}
