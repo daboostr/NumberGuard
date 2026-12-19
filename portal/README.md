@@ -4,13 +4,15 @@ This folder is a reviewable, reproducible **configuration blueprint** for a
 Power Pages customer portal. It is intentionally not an exported Power Pages
 site package: no target environment, website ID, site data model, or customer
 record relationships have been confirmed. The JSON file records the requested
-starting configuration and fail-closed gates; it is not accepted by `pac pages
-upload`.
+starting configuration, reported live configuration, and fail-closed gates; it
+is not accepted by `pac pages upload`.
 
 The portal is separate from the carrier-operations dashboard and synthetic
 agent workflow. It does not initiate, approve, or execute a SIM or port-out
-operation. No live site, identity provider, Dataverse environment, or voice
-agent was read or changed for this package.
+operation. The live configuration facts below were reported by the owner; they
+were not independently inspected as part of this repository change. No live
+site, identity provider, Dataverse environment, or voice agent was changed by
+this task.
 
 ## What this blueprint specifies
 
@@ -22,6 +24,9 @@ agent was read or changed for this package.
 - Show the supplied enrollment/unenrollment call-in instruction:
   **1-833-269-4190**. The portal does not claim that a call took place or infer
   enrollment status from registration or a phone number.
+- When enrollment cannot be authoritatively verified, show an unavailable or
+  unknown state (or omit the status). Never render “not enrolled” just because
+  no matching profile row was found.
 - Grant no anonymous or customer data-table privileges and expose no Dataverse
   table through the Power Pages Web API until the required record mappings and
   server-side permissions have been reviewed.
@@ -30,6 +35,25 @@ agent was read or changed for this package.
   data must not be presented as “not enrolled.”
 
 ## Known platform and security limits
+
+### Owner-reported live findings (December 18, 2026)
+
+- The NumberGuard **Local sign in** provider was Disabled in the Security UI;
+  the owner enabled it there. The Microsoft Entra provider and private gateway
+  were left untouched. End-user sign-in and registration have **not** yet been
+  verified. This is a reported configuration change, not proof of a working
+  user journey or of this blueprint being deployed.
+- In a limited review of demo data, two `EnrollSuccess` profile-ID strings
+  equaled Contact GUIDs. This is a candidate mapping signal only: the
+  authentication profile uses a string identifier with no direct Contact
+  relationship, one related portal username was for a sibling Contact, and no
+  NumberGuard portal login was demonstrated. It does not establish a universal
+  mapping or authorize access. No real names, tenant IDs, profile IDs, or
+  credentials are included here.
+- A zero-match lookup does not prove that a person is not enrolled. Until the
+  authoritative status source and identity/ownership links are confirmed, the
+  portal must display status as unavailable/unknown or omit it, and must not
+  expose subscriber numbers.
 
 1. **Private-site access is organization-gated.** Power Pages private-site
    visibility is intended to restrict preview access to makers and organization
@@ -47,16 +71,23 @@ agent was read or changed for this package.
    registration field in the selected environment. Do not match a Contact to a
    subscriber by phone, use phone as an authentication factor, or authorize
    number visibility based on it.
-4. **No confirmed number ownership relationship is available.** The blueprint
+4. **Candidate profile-ID equality is not an authorization relationship.** The
+   limited demo-data observation does not create a direct Dataverse relationship
+   from the authenticated site Contact to an enrollment profile. Do not resolve
+   identity by phone number or treat a matching profile-ID string as a universal
+   identity rule. A zero match is inconclusive.
+5. **No confirmed number ownership relationship is available.** The blueprint
    deliberately leaves the number table and Contact relationship unset. Do not
    create a global table permission, account-wide permission, Web API endpoint,
    Liquid query, or client-side filter as a substitute. Grant access only after
    the actual relationship is verified and a server-enforced table permission
    is configured for the intended customer role.
-5. **No authoritative voice-enrollment status source is confirmed.** Do not
+6. **No authoritative voice-enrollment status source is confirmed.** Do not
    add an enrollment checkbox, seed a value, infer completion from registration,
-   or claim that the call-in number updates a record. Hide the status until its
-   evidence source and update path are identified and tested.
+   or claim that the call-in number updates a record. Render unknown/unavailable
+   or omit status until its authoritative evidence source, relationship,
+   authorization, and update path are identified and tested. Never turn absence
+   of a matching row into a “not enrolled” result.
 
 Microsoft Learn currently warns that Power Pages local authentication isn't
 recommended for production and that site visibility, page permissions, table
@@ -90,22 +121,44 @@ this blueprint or run a deployment against a live site.
    ```
 
 3. Review the exported site source and confirm the Contact field, data model,
-   page structure, default web-role permissions, and any existing identity
-   settings before applying the blueprint. Power Pages CLI does not migrate
+   page structure, default web-role permissions, identity settings, and the
+   owner-reported local sign-in change. Power Pages CLI does not migrate
    Dataverse tables or schema.
-4. Configure the registration page to collect Contact Business Phone, then
-   verify a new synthetic registration writes only the intended Contact field.
-   Do not treat the submitted value as verified.
-5. Keep customer tables and enrollment status disconnected until the owner
-   confirms the exact Dataverse table names, relationships, and authoritative
-   status source. After those facts are approved, add only the least-privilege
-   table permissions needed and validate access server-side.
-6. Keep the site private and do not upload, publish, or change identity or
-   visibility settings without separate owner approval.
+4. Verify end-user local sign-in and registration in the selected non-production
+   site. Confirm registration writes the submitted Business Phone only to the
+   intended Contact field; it remains unverified user-supplied data.
+5. Confirm an authoritative relationship from the signed-in Contact to any
+   number/profile data. Equality between a string profile identifier and a
+   Contact GUID is not enough. Then define least-privilege, server-enforced
+   table permissions and test both authorized access and cross-contact denial.
+   Do not create a global table permission.
+6. Identify and validate the authoritative enrollment-status source and its
+   lifecycle. Test unavailable, unknown, and zero-match cases without displaying
+   “not enrolled” or exposing records.
+7. Keep the site private and do not upload, publish, or change identity or
+   visibility settings without separate owner approval. Private visibility is
+   organization-gated; external-customer access remains a separate identity
+   and visibility decision.
 
 The required enrollment copy is in `portal-blueprint.json`. A maker can place
 that copy on a static page, but must not add a status indicator or claim of
-completion until an authoritative source is confirmed.
+completion until an authoritative source and access relationship are confirmed.
+
+## Remaining blockers before a customer portal is reproducible
+
+- Select and approve the development environment/site and confirm its data
+  model; export the actual site source into this repository.
+- Complete and test the owner-reported local sign-in enablement and registration
+  user journey. The Entra provider and private gateway were not changed.
+- Confirm stable authentication-to-Contact mapping and an authoritative
+  Contact-to-subscriber relationship; design and test server-side authorization
+  with cross-contact denial. No global table permissions.
+- Confirm the enrollment source, the meaning of `EnrollSuccess`, and the
+  supported relationship/update path. Until then, status is unavailable/unknown
+  or omitted; zero matches do not mean not enrolled.
+- Decide, with separate approval, how external customers will access a site
+  while preserving appropriate identity controls. Private-site visibility
+  remains unchanged for this deliverable.
 
 ## Local checks
 

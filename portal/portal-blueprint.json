@@ -9,6 +9,12 @@
   "authentication": {
     "localLogin": true,
     "externalLogin": true,
+    "reportedLiveConfiguration": {
+      "localSignInEnabledInSecurityUi": true,
+      "endUserFlowVerified": false,
+      "entraProviderChanged": false,
+      "privateGatewayChanged": false
+    },
     "registration": {
       "enabled": true,
       "openRegistration": true,
@@ -30,14 +36,22 @@
     "voiceEnrollmentInstructions": "For the NumberGuard voice-biometric enrollment or unenrollment flow, call 1-833-269-4190. This instruction does not verify that a call occurred or that enrollment completed.",
     "enrollmentStatus": {
       "authoritativeSource": null,
-      "display": "disabled-until-source-is-confirmed"
+      "display": "unavailable-until-source-and-authorization-are-confirmed",
+      "unknownIsNotNotEnrolled": true
     }
   },
   "customerData": {
     "numberTableLogicalName": null,
     "contactOwnershipRelationship": null,
     "ownershipModel": "unconfirmed",
-    "numberDisplay": "disabled-until-relationship-is-confirmed"
+    "numberDisplay": "disabled-until-relationship-is-confirmed",
+    "candidateProfileContactMapping": {
+      "evidence": "Two sampled EnrollSuccess profile-ID strings equaled Contact GUIDs; this is candidate evidence only.",
+      "directContactRelationship": false,
+      "portalLoginDemonstrated": false,
+      "sufficientForAuthorization": false,
+      "zeroMatchProvesNotEnrolled": false
+    }
   },
   "security": {
     "anonymousDataPrivileges": [],
@@ -53,6 +67,6 @@
     "targetEnvironment": null,
     "websiteId": null,
     "siteSourceExported": false,
-    "liveSiteChanged": false
+    "liveSiteChangedByThisTask": false
   }
 }

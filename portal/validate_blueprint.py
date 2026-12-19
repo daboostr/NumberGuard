@@ -29,6 +29,23 @@ def validate_blueprint(blueprint):
     require(authentication["localLogin"] is True, "Local login is required for this demo.")
     require(authentication["externalLogin"] is True, "Private-site identity must remain enabled.")
     require(authentication["scope"] == "demonstration-only", "Local auth must remain demo-only.")
+    reported_live_configuration = authentication["reportedLiveConfiguration"]
+    require(
+        reported_live_configuration["localSignInEnabledInSecurityUi"] is True,
+        "Owner-reported Local sign in configuration changed.",
+    )
+    require(
+        reported_live_configuration["endUserFlowVerified"] is False,
+        "End-user flow must remain unverified until tested.",
+    )
+    require(
+        reported_live_configuration["entraProviderChanged"] is False,
+        "The Entra provider must remain untouched.",
+    )
+    require(
+        reported_live_configuration["privateGatewayChanged"] is False,
+        "The private gateway must remain untouched.",
+    )
     registration = authentication["registration"]
     require(registration["enabled"] is True, "Registration must be enabled.")
     require(registration["openRegistration"] is True, "Open registration is required.")
@@ -54,8 +71,12 @@ def validate_blueprint(blueprint):
         "Enrollment status source is unconfirmed.",
     )
     require(
-        enrollment["display"] == "disabled-until-source-is-confirmed",
-        "Enrollment status must remain hidden until its source is confirmed.",
+        enrollment["display"] == "unavailable-until-source-and-authorization-are-confirmed",
+        "Enrollment status must remain unavailable until its source and authorization are confirmed.",
+    )
+    require(
+        enrollment["unknownIsNotNotEnrolled"] is True,
+        "Unknown status must not mean not enrolled.",
     )
     require(
         "1-833-269-4190" in blueprint["content"]["voiceEnrollmentInstructions"],
@@ -78,6 +99,23 @@ def validate_blueprint(blueprint):
     require(
         customer_data["numberDisplay"] == "disabled-until-relationship-is-confirmed",
         "Number display must remain disabled until a relationship is confirmed.",
+    )
+    candidate_mapping = customer_data["candidateProfileContactMapping"]
+    require(
+        candidate_mapping["directContactRelationship"] is False,
+        "No direct profile relationship is confirmed.",
+    )
+    require(
+        candidate_mapping["portalLoginDemonstrated"] is False,
+        "No portal login is verified.",
+    )
+    require(
+        candidate_mapping["sufficientForAuthorization"] is False,
+        "Candidate mapping cannot authorize access.",
+    )
+    require(
+        candidate_mapping["zeroMatchProvesNotEnrolled"] is False,
+        "A zero match is inconclusive.",
     )
 
     security = blueprint["security"]
@@ -102,8 +140,8 @@ def validate_blueprint(blueprint):
         "No site source was exported.",
     )
     require(
-        blueprint["deployment"]["liveSiteChanged"] is False,
-        "Live-site changes are prohibited.",
+        blueprint["deployment"]["liveSiteChangedByThisTask"] is False,
+        "This task must not change the live site.",
     )
 
 

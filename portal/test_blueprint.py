@@ -25,6 +25,18 @@ class PortalBlueprintTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_blueprint(blueprint)
 
+    def test_candidate_profile_match_cannot_authorize_or_prove_absence(self):
+        blueprint = load_blueprint()
+        mapping = blueprint["customerData"]["candidateProfileContactMapping"]
+        mapping["sufficientForAuthorization"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+        mapping["sufficientForAuthorization"] = False
+        mapping["zeroMatchProvesNotEnrolled"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
 
 if __name__ == "__main__":
     unittest.main()
