@@ -1,6 +1,6 @@
 # NumberGuard accelerator
 
-Private, synthetic-only carrier operations demo package. It contains a
+Synthetic-only carrier operations demo package. It contains a
 configurable simulated carrier event stream and a local operations dashboard.
 It is an accelerator scaffold, not a production fraud-control service.
 
@@ -124,7 +124,7 @@ another charge. Outcomes and deduplication are in memory, and queued work is
 marked unavailable and not sent on shutdown. Shutdown waits for the in-flight
 worker call to return before closing SQLite; if worker termination cannot be
 confirmed, shutdown raises and leaves the database open. The request itself
-cannot be cancelled reliably, so a timeout may mean the service processed it
+cannot be canceled reliably, so a timeout may mean the service processed it
 even when the UI reports unavailable. The app creates a fresh database on each
 launch and does not resume delivery across restarts. A one-minute run generates
 several events and therefore multiple billable agent calls. Avoid unattended
@@ -150,9 +150,8 @@ for the target project.
 - Do not add real subscriber data, secrets, tenant identifiers, or production
   credentials to this repository or local database.
 
-## Relationship to the capstone
+## Scope
 
-The detailed product story and shared transaction-policy contract remain in
-the private [AMA-Capstone repository](https://github.com/daboostr/AMA-Capstone).
-This repository contains only the reusable simulator/dashboard package, not a
-copy of that capstone narrative.
+This repository contains only the reusable simulator and dashboard package.
+The NumberGuard design narrative and the shared transaction-policy contract are
+maintained separately and are not part of this repository.

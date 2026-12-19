@@ -1,152 +1,113 @@
 # NumberGuard Azure deployment and verification
 
-This is a **synthetic-only internal demo**, not a carrier system. It makes no
-telephone calls and must not process real subscriber data. The local demo
-server has no authentication and must remain loopback-only.
+This is a **synthetic-only demo**, not a carrier system. It makes no telephone
+calls and must not process real subscriber data. The local demo server has no
+authentication and must remain loopback-only.
 
-## Deployed dashboard
+Environment-specific values (subscription, tenant, resource names, hostnames,
+and identity or application IDs) are intentionally not published here. Supply
+your own through the environment variables listed under
+[Operation and recovery](#operation-and-recovery).
 
-The deployed dashboard is at
-https://numberguard-dashboard.greenplant-0dc6741e.westus2.azurecontainerapps.io/.
-It has **public HTTPS ingress, not a private dashboard endpoint**. Azure
-Container Apps Easy Auth is enabled and redirects unauthenticated requests to
-the single Entra tenant; HTTP redirects to HTTPS. The enterprise application
-requires user assignment, and the Python frontend independently requires an
-exact tenant and authorized operator object ID. POSTs also require the exact
-HTTPS origin, JSON content type and a custom request header. The app trusts
-platform identity headers **only** behind enforced Easy Auth; the hostname
-startup check alone does not establish that authentication is enabled. Never
-run this frontend on a directly exposed listener.
+## Reference deployment
 
-The assigned administrator signed in and loaded the dashboard and idle state.
-Anonymous and forged-principal requests were redirected to Entra; an
-authenticated POST without the CSRF header returned 403. An unassigned
-same-tenant user has not been tested end to end. ACA runs one minimum and
-maximum replica (0.5 CPU, 1 GiB), but revision transitions may overlap. The
-image `numberguardregistry2612.azurecr.io/numberguard:cloud-v7` runs as a
-non-root user. Keep ingress HTTPS-only, Easy Auth enforced, and operator IDs
-restricted; changing any layer invalidates these checks.
+The cloud dashboard was verified in the following topology:
 
-The private runtime resolved Table Storage to `10.78.0.4`, read the table and
-an existing Foundry agent definition with the managed identity (HTTP 200).
-In a separate disposable partition, a five-entity Azure Table transaction
-persisted a checkpoint and four synthetic jobs, and a stale ETag was rejected;
-the diagnostic removed its rows. After a project-scoped RBAC update propagated,
-a no-ingress high-risk synthetic probe received actual responses from all four
-pinned Foundry agents. Foundry requires
-`Microsoft.CognitiveServices/accounts/AIServices/agents/write`: this
-permission may also authorize modifying agents, not just invocation. No
-Foundry project or agent was modified.
+- **Hosting:** an Azure Container Apps environment on a dedicated delegated
+  subnet of a virtual network, running the dashboard container app with one
+  minimum and one maximum replica (0.5 CPU, 1 GiB). Revision transitions may
+  overlap.
+- **Image:** an Azure Container Registry (Basic tier, admin credentials
+  disabled). The app's managed identity has registry-scoped AcrPull. The image
+  runs as a non-root user.
+- **State:** an Azure Storage account with a `NumberGuardOutbox` table
+  (Standard LRS), reached through a private endpoint and a linked
+  `privatelink.table.core.windows.net` private DNS zone. Public network access
+  and shared-key access are disabled.
+- **Identity:** one user-assigned managed identity with Storage Table Data
+  Contributor scoped to the table, AcrPull on the registry, and a custom
+  Foundry role (see `foundry-runtime-role.json`) scoped to the Foundry project.
+- **Sign-in:** a single-tenant Microsoft Entra app registration used by
+  Container Apps Easy Auth, with user assignment required. Easy Auth exchanges
+  a managed-identity federated assertion, not an application password or
+  certificate; the Container Apps setting
+  `override-use-mi-fic-assertion-client-id` holds only the managed identity's
+  non-secret client ID. Token store is disabled. User consent for basic sign-in
+  was granted; no organization-wide consent was requested.
 
-An authorized operator started a 45-minute run, stopped it after one event, and
-observed four completed, nonempty Foundry responses. A second 45-minute run was
-restarted before its first event; the same running checkpoint resumed, emitted
-an event and produced responses, then was stopped. An authenticated POST
-without the CSRF header returned the frontend's 403. Earlier, Easy Auth
-rejected legitimate POSTs because `no-referrer` suppressed its required
-same-origin Referer; the deployed frontend now uses `same-origin` while
-retaining its own Origin and custom-header checks. All four responses in the
-second run completed, and its stopped checkpoint and results were still
-visible after a clean restart.
+## Dashboard security model
 
-The shutdown-fix revision `numberguard-dashboard--0000006` passed 56 local
-tests. An authorized operator started synthetic run 3; during an ACA restart
-the old replica claimed customer-alert before it stopped. The new replica
-resumed the stream, and the authentication response was already complete.
-The run was stopped at 47.758 seconds. Customer-alert remains `dispatching`,
-with insider-collusion and social-engineering queued; the global slot is held.
-This is fail-closed, and **delivery is currently blocked pending operator
-recovery**. A later ACA restart with the run stopped logged `Shutdown completed:
-scheduler and requests drained`. That clean restart does not prove a
-long-running Foundry call can drain in time.
+The dashboard has **public HTTPS ingress, not a private endpoint**. Easy Auth
+redirects unauthenticated requests to the single Entra tenant; HTTP redirects
+to HTTPS. The enterprise application requires user assignment, and the Python
+frontend independently requires an exact tenant and authorized operator object
+ID. POSTs also require the exact HTTPS origin, JSON content type and a custom
+request header. The app trusts platform identity headers **only** behind
+enforced Easy Auth; the hostname startup check alone does not establish that
+authentication is enabled. Never run this frontend on a directly exposed
+listener. Keep ingress HTTPS-only, Easy Auth enforced, and operator IDs
+restricted; changing any layer invalidates the checks below.
 
-For investigation, the held slot owner is `93dfe56804c84478b17e293e7e826a7c`.
-The uncertain customer-alert row is
-`b493d1e3378e436e861548a0226d21bb-0000000000000000003-00001-customer-alert`,
-claim `5a6e4db9a02e40ebbe40cef845fc56bd`; its last update was
-2026-12-18 22:08:57 UTC. The prior replica is gone, but the external call's
-outcome has not been independently established. Do not start a new run before
-recovery; doing so could create further queued jobs behind the fence.
+Easy Auth rejected legitimate POSTs while the frontend sent `no-referrer`,
+because that suppressed Easy Auth's required same-origin Referer. The frontend
+now uses `same-origin` while retaining its own Origin and custom-header checks.
 
-On 2026-12-18 at approximately 22:16 UTC, a recovery safety check found only
-replica `numberguard-dashboard--0000006-7db7bcd4db-jsbtq`, started at 22:14:06
-UTC, running in the active revision; the former `...-5cdfd8f89-mjj4w` replica
-was not found. The claim predates both. The Foundry account diagnostic settings
-listed no enabled log categories, and the invocation uses `store: false` and
-does not persist a service response/request ID. Thus the available evidence
-does not establish that the uncertain service-side request is no longer active
-or determine its result. No job or slot state was changed in this check. A
-service-side terminal-status or equivalent authoritative assurance is required
-under the requested recovery condition before proceeding.
+Foundry invocation requires
+`Microsoft.CognitiveServices/accounts/AIServices/agents/write`. This
+permission may also authorize modifying agents, not just invoking them, so
+scope it to the project.
 
-These are short smoke tests, not a complete uninterrupted 45–60-minute run.
-Crash recovery while a call is in flight, an unassigned same-tenant login,
-and longer-duration behavior remain unverified. Local fake-Table tests do not
-replace Azure integration tests. Do not claim exactly-once delivery.
+## Verification results (December 18, 2026)
 
-## Identity and networking
+These are short smoke tests in the reference deployment, not a complete
+uninterrupted 45–60-minute run.
 
-Subscription: `9bc0d2b5-83a3-40d3-9977-8642a9b1c721`; tenant:
-`a36fa619-c7df-40ee-bf08-97675b67df8e`. The following prefixes identify all
-resource IDs below:
+- The assigned administrator signed in and loaded the dashboard and idle
+  state. Anonymous and forged-principal requests were redirected to Entra; an
+  authenticated POST without the CSRF header returned 403. A separate
+  read-only check found anonymous and spoofed-principal `GET /` requests
+  redirected to sign-in and `/api/state` returning 401.
+- The private runtime resolved Table Storage to its private endpoint address
+  and read the table and an existing Foundry agent definition with the managed
+  identity (HTTP 200).
+- In a separate disposable partition, a five-entity Azure Table transaction
+  persisted a checkpoint and four synthetic jobs, and a stale ETag was
+  rejected; the diagnostic removed its rows.
+- After a project-scoped RBAC update propagated, a no-ingress high-risk
+  synthetic probe received actual responses from all four pinned Foundry
+  agents. No Foundry project or agent was modified.
+- An authorized operator started a 45-minute run, stopped it after one event,
+  and observed four completed, nonempty Foundry responses. A second 45-minute
+  run was restarted before its first event; the same running checkpoint
+  resumed, emitted an event and produced responses, then was stopped. Its
+  stopped checkpoint and results were still visible after a clean restart.
+- The shutdown-fix revision passed 56 local tests. In a third run, a Container
+  Apps restart happened mid-dispatch: the old replica claimed the
+  customer-alert job before it stopped, and the new replica resumed the stream.
+  The customer-alert job stayed `dispatching`, with two jobs queued behind the
+  held global slot. This is the intended fail-closed behavior: delivery stays
+  blocked until an operator recovers it. The Foundry account had no diagnostic
+  log categories enabled and invocations use `store: false`, so the outcome of
+  that in-flight request could not be established from the available evidence.
 
-- `WEST` = `/subscriptions/9bc0d2b5-83a3-40d3-9977-8642a9b1c721/resourceGroups/rg-numberguard-hosting-west`
-- `EAST` = `/subscriptions/9bc0d2b5-83a3-40d3-9977-8642a9b1c721/resourceGroups/rg-numberguard-hosting`
+Not yet verified: crash recovery while a call is in flight, an unassigned
+same-tenant login, and longer-duration behavior. Local fake-Table tests do not
+replace Azure integration tests. Do not claim exactly-once delivery. Reconcile
+any deployed image with this source before claiming a reproducible deployment.
 
-West US 2 hosting resources:
+## Deployment notes
 
-- `WEST/providers/Microsoft.App/managedEnvironments/numberguard-aca-west`
-- `WEST/providers/Microsoft.App/containerApps/numberguard-dashboard`
-- `WEST/providers/Microsoft.ContainerRegistry/registries/numberguardregistry2612`
-  (Basic; admin credentials disabled; managed identity has registry-scoped
-  AcrPull).
-- `WEST/providers/Microsoft.Network/virtualNetworks/numberguard-vnet-west`
-  (`10.78.0.0/24`), with endpoint subnet `10.78.0.0/26` and dedicated ACA
-  delegated subnet `10.78.0.64/27`.
-- `WEST/providers/Microsoft.Network/privateEndpoints/numberguard-table-west-pe`
-  (approved Table connection) and
-  `WEST/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net`
-  (linked to the West VNet; account A record `10.78.0.4`).
-
-East US 2 persistent resources:
-
-- `EAST/providers/Microsoft.Storage/storageAccounts/ngoutboxef261218`, table
-  `NumberGuardOutbox`, Standard LRS. Public network access and shared-key
-  access are disabled; the administrator also has account-scoped Storage
-  Table Data Contributor for testing.
-- `EAST/providers/Microsoft.ManagedIdentity/userAssignedIdentities/numberguard-host-identity`,
-  client ID `15200250-d06b-4467-8854-9d3963175fc9`, principal ID
-  `01c0038d-4cf9-405e-913d-d262a42e33da`. Table Data Contributor is scoped to
-  the table. The custom Foundry role `2a3a3197-5567-4a20-9dd4-b88c9ba0f8c1`
-  is scoped to the existing project
-  `/subscriptions/9bc0d2b5-83a3-40d3-9977-8642a9b1c721/resourceGroups/rg-CS_SP2SP/providers/Microsoft.CognitiveServices/accounts/efbarbat-azure-s2s-resource/projects/NumberGuard`.
-- `EAST/providers/Microsoft.Network/virtualNetworks/numberguard-vnet`, private
-  endpoint `EAST/providers/Microsoft.Network/privateEndpoints/numberguard-table-pe`,
-  linked private DNS zone and environment
-  `EAST/providers/Microsoft.App/managedEnvironments/numberguard-aca-env` are
-  retained; they are not the dashboard's active West environment.
-
-The single-tenant app registration `NumberGuard Synthetic Dashboard` has
-client ID `fd9aea70-a3c0-4137-a553-814523f4ae72`, app object ID
-`d9c571da-4bd1-4663-8503-a323bb8216a2` and enterprise principal object ID
-`c0d1b70a-2e6f-4e90-848d-f896750c44f7`. Only the administrator is assigned
-and configured as an operator. Easy Auth exchanges a managed-identity federated assertion, not an
-application password or certificate. The ACA setting named
-`override-use-mi-fic-assertion-client-id` contains only the managed identity's
-non-secret client ID. Token store is disabled. User consent for basic sign-in
-was granted; no organization-wide consent was requested.
-
-Microsoft.App and Microsoft.Network providers and the subscription-wide
-`Microsoft.Network/AllowBringYourOwnPublicIpAddress` feature were registered;
-the latter resolved the East environment's initial
-`ManagedEnvironmentOperationFailedDueToSubscriptionNotRegisteredForFeature`.
-Three later East ACA attempts failed with `ContainerAppOperationError`,
-`Failed to provision revision`, and an empty detail field. Regional usage
-showed available ACA core quota, so the exact cause of those failures is not
-established. West ACA compute did run. App Service B1/S1/P0V3 attempts in East
-and B1 in West reported worker quota zero. The temporary, non-VNet West
-environment `numberguard-probe-west` in the East resource group has been
-requested for deletion and was last observed as `ScheduledForDelete`.
+- Register the `Microsoft.App` and `Microsoft.Network` resource providers. One
+  environment first failed with
+  `ManagedEnvironmentOperationFailedDueToSubscriptionNotRegisteredForFeature`
+  until the subscription-wide `Microsoft.Network/AllowBringYourOwnPublicIpAddress`
+  feature was registered.
+- In one region, three later Container Apps attempts failed with
+  `ContainerAppOperationError` ("Failed to provision revision") and an empty
+  detail field although regional core quota was available; the cause was not
+  established. A second region ran the compute.
+- App Service B1, S1 and P0V3 attempts reported a worker quota of zero in the
+  subscription used, which is why the dashboard runs on Container Apps.
 
 ## Operation and recovery
 
@@ -178,28 +139,19 @@ HTTP request drain, and client cleanup. It closes the Table clients only after
 both worker groups have stopped. A timeout or cleanup error is logged and
 causes a nonzero exit; if workers have not stopped, clients are deliberately
 left open until process termination. The container uses exec-form CMD so
-Python receives platform signals. ACA documents a 30-second SIGTERM-to-SIGKILL
-window; it is not a guarantee of drain. Foundry identity acquisition, agent
-GET/POST, storage retries, slow requests, SIGKILL, or platform interruption
-can exceed the budget. A killed process may leave a `dispatching` claim and
-non-expiring slot. Never automatically retry that uncertain job or release its
-slot while an old worker or call may still be active. A definitive service-side
-outcome may not be available: an operator must investigate before recording
-`unknown` and recover only when safe.
-See [ACA lifecycle shutdown](https://learn.microsoft.com/en-us/azure/container-apps/application-lifecycle-management#shutdown).
+Python receives platform signals. Container Apps documents a 30-second
+SIGTERM-to-SIGKILL window; it is not a guarantee of drain. Foundry identity
+acquisition, agent GET/POST, storage retries, slow requests, SIGKILL, or
+platform interruption can exceed the budget. A killed process may leave a
+`dispatching` claim and non-expiring slot. Never automatically retry that
+uncertain job or release its slot while an old worker or call may still be
+active. A definitive service-side outcome may not be available: an operator
+must investigate before recording `unknown` and recover only when safe.
+See [Container Apps lifecycle shutdown](https://learn.microsoft.com/en-us/azure/container-apps/application-lifecycle-management#shutdown).
 
-The storage private endpoint, registry, always-on ACA replica, environments
-and network resources can incur ongoing charges. Define retention/deletion for
-synthetic Table rows and registry images. Azure indicated that environment
-diagnostic settings require separate setup; configure monitoring and alerts
-before relying on this demo operationally. Verify authentication, operator
-authorization, storage isolation and model access again after any changes.
-
-An independent read-only check on 2026-12-18 observed the `cloud-v7` image
-digest `sha256:b3536152017d789da28c4351af7b219cfc580ed04cdc243d2db9c95291f3aee8`.
-Anonymous and spoofed-principal `GET /` requests redirected to sign-in; the
-same checks against `/api/state` returned 401. The private Table endpoint
-blocked that workstation's request, so that check did not establish the
-current job state or the external request's outcome. It did not authorize
-recovery. Reconcile the deployed image with this source before claiming a
-reproducible deployment.
+The storage private endpoint, registry, always-on replica, environments and
+network resources can incur ongoing charges. Define retention and deletion for
+synthetic Table rows and registry images. Environment diagnostic settings
+require separate setup; configure monitoring and alerts before relying on this
+demo operationally. Verify authentication, operator authorization, storage
+isolation and model access again after any changes.
