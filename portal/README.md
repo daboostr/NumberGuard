@@ -177,9 +177,13 @@ permissions, and Web API exposure must be treated as related controls:
 
 ## Reproduce the site source after the target is approved
 
-This step is intentionally a **download-only** workflow. It requires an owner-
-selected development environment and site; none is selected here. Do not upload
-this blueprint or run a deployment against a live site.
+The owner identified the current development site. Its identifiers are omitted
+from this repository; a redeployment target must be selected separately.
+This is a **download-only** workflow. Do not upload this blueprint as a site
+package. The Power Platform CLI was authenticated and confirmed the existing
+site uses the enhanced model, but no export was created: site content needs a
+private, non-synchronized staging location and review for sensitive values
+before any source can be committed.
 
 1. In the approved development environment, use Power Platform CLI to list the
    site and confirm its reported enhanced data model:
@@ -233,8 +237,9 @@ authorized access relationship are confirmed.
 
 ## Remaining blockers before a customer portal is reproducible
 
-- Select and approve the development environment/site and confirm its data
-  model; export the actual enhanced-model site source into this repository.
+- Select a redeployment target; securely stage and review the actual
+  enhanced-model site source before adding a sanitized package to this
+  repository.
 - Complete and test the local sign-in and registration user journey. Effective
   settings and form rendering were verified, but no submission was made;
   Business Phone is absent from the registration form. The Entra provider and
