@@ -11,7 +11,12 @@
     "externalLogin": true,
     "reportedLiveConfiguration": {
       "localSignInEnabledInSecurityUi": true,
-      "endUserFlowVerified": false,
+      "loginPageRendered": true,
+      "registrationPageRendered": true,
+      "loginSubmitted": false,
+      "registrationSubmitted": false,
+      "businessPhoneFieldObserved": false,
+      "endUserAuthenticationVerified": false,
       "entraProviderChanged": false,
       "privateGatewayChanged": false
     },
@@ -67,6 +72,9 @@
     "targetEnvironment": null,
     "websiteId": null,
     "siteSourceExported": false,
-    "liveSiteChangedByThisTask": false
+    "liveSiteChangedByThisTask": false,
+    "siteVisibility": "private",
+    "siblingLoginPageStatus": 503,
+    "siblingRegistrationPageStatus": 503
   }
 }

@@ -37,6 +37,18 @@ class PortalBlueprintTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_blueprint(blueprint)
 
+    def test_rendered_forms_do_not_claim_submission_or_phone_field(self):
+        blueprint = load_blueprint()
+        live = blueprint["authentication"]["reportedLiveConfiguration"]
+        live["loginSubmitted"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
+        live["loginSubmitted"] = False
+        live["businessPhoneFieldObserved"] = True
+        with self.assertRaises(ValueError):
+            validate_blueprint(blueprint)
+
 
 if __name__ == "__main__":
     unittest.main()

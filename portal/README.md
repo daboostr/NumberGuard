@@ -40,9 +40,14 @@ this task.
 
 - The NumberGuard **Local sign in** provider was Disabled in the Security UI;
   the owner enabled it there. The Microsoft Entra provider and private gateway
-  were left untouched. End-user sign-in and registration have **not** yet been
-  verified. This is a reported configuration change, not proof of a working
-  user journey or of this blueprint being deployed.
+  were left untouched, and the site remains private. After enablement,
+  `/Account/Login` rendered a local username/password form and
+  `/Account/Login/Register` rendered email/username/password/CAPTCHA. No login
+  or registration was submitted, the Business Phone field was absent, and no
+  authentication or registration outcome was verified. The sibling
+  `/Account/Login` and `/Account/Register` routes independently returned 503.
+  These are reported observations, not proof of a successful user journey or
+  of this blueprint being deployed.
 - In a limited review of demo data, two `EnrollSuccess` profile-ID strings
   equaled Contact GUIDs. This is a candidate mapping signal only: the
   authentication profile uses a string identifier with no direct Contact
@@ -124,18 +129,24 @@ this blueprint or run a deployment against a live site.
    page structure, default web-role permissions, identity settings, and the
    owner-reported local sign-in change. Power Pages CLI does not migrate
    Dataverse tables or schema.
-4. Verify end-user local sign-in and registration in the selected non-production
-   site. Confirm registration writes the submitted Business Phone only to the
-   intended Contact field; it remains unverified user-supplied data.
-5. Confirm an authoritative relationship from the signed-in Contact to any
+4. Configure the registration page to collect the standard Contact Business
+   Phone field; it was absent in the reported live form. Verify in the selected
+   non-production site that registration writes it only to the intended Contact
+   field, where it remains unverified user-supplied data. Separately submit
+   synthetic credentials only in an authorized test flow and verify sign-in;
+   the currently rendered forms have not been submitted.
+5. Investigate the independently observed 503 responses from the sibling
+   `/Account/Login` and `/Account/Register` routes before relying on or
+   redirecting users through those endpoints.
+6. Confirm an authoritative relationship from the signed-in Contact to any
    number/profile data. Equality between a string profile identifier and a
    Contact GUID is not enough. Then define least-privilege, server-enforced
    table permissions and test both authorized access and cross-contact denial.
    Do not create a global table permission.
-6. Identify and validate the authoritative enrollment-status source and its
+7. Identify and validate the authoritative enrollment-status source and its
    lifecycle. Test unavailable, unknown, and zero-match cases without displaying
    “not enrolled” or exposing records.
-7. Keep the site private and do not upload, publish, or change identity or
+8. Keep the site private and do not upload, publish, or change identity or
    visibility settings without separate owner approval. Private visibility is
    organization-gated; external-customer access remains a separate identity
    and visibility decision.
@@ -149,7 +160,9 @@ completion until an authoritative source and access relationship are confirmed.
 - Select and approve the development environment/site and confirm its data
   model; export the actual site source into this repository.
 - Complete and test the owner-reported local sign-in enablement and registration
-  user journey. The Entra provider and private gateway were not changed.
+  user journey. Forms render, but no submission was made; Business Phone is
+  absent. The Entra provider and private gateway were not changed.
+- Investigate the sibling `/Account/Login` and `/Account/Register` 503 routes.
 - Confirm stable authentication-to-Contact mapping and an authoritative
   Contact-to-subscriber relationship; design and test server-side authorization
   with cross-contact denial. No global table permissions.

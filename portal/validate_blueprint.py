@@ -35,8 +35,28 @@ def validate_blueprint(blueprint):
         "Owner-reported Local sign in configuration changed.",
     )
     require(
-        reported_live_configuration["endUserFlowVerified"] is False,
-        "End-user flow must remain unverified until tested.",
+        reported_live_configuration["loginPageRendered"] is True,
+        "Reported login-page render evidence changed.",
+    )
+    require(
+        reported_live_configuration["registrationPageRendered"] is True,
+        "Reported registration-page render evidence changed.",
+    )
+    require(
+        reported_live_configuration["loginSubmitted"] is False,
+        "Do not claim a login submission occurred.",
+    )
+    require(
+        reported_live_configuration["registrationSubmitted"] is False,
+        "Do not claim a registration submission occurred.",
+    )
+    require(
+        reported_live_configuration["businessPhoneFieldObserved"] is False,
+        "Business Phone was absent from the reported registration page.",
+    )
+    require(
+        reported_live_configuration["endUserAuthenticationVerified"] is False,
+        "Rendered forms do not verify end-user authentication.",
     )
     require(
         reported_live_configuration["entraProviderChanged"] is False,
@@ -142,6 +162,15 @@ def validate_blueprint(blueprint):
     require(
         blueprint["deployment"]["liveSiteChangedByThisTask"] is False,
         "This task must not change the live site.",
+    )
+    require(
+        blueprint["deployment"]["siteVisibility"] == "private",
+        "Reported site visibility must remain private.",
+    )
+    require(
+        blueprint["deployment"]["siblingLoginPageStatus"] == 503
+        and blueprint["deployment"]["siblingRegistrationPageStatus"] == 503,
+        "Reported sibling login and registration route results changed.",
     )
 
 
