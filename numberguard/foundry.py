@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import queue
 import re
 import subprocess
@@ -104,6 +105,25 @@ def azure_cli_token():
         ) from None
 
 
+def managed_identity_token():
+    """Use only the Azure managed identity, never a developer credential."""
+    try:
+        from azure.identity import ManagedIdentityCredential
+
+        client_id = os.environ.get("NUMBERGUARD_MANAGED_IDENTITY_CLIENT_ID")
+        if client_id:
+            client_id = str(uuid.UUID(client_id))
+        with ManagedIdentityCredential(client_id=client_id) as credential:
+            token = credential.get_token("https://ai.azure.com/.default").token
+        if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
+            raise ValueError()
+        if len(token) > 32768:
+            raise ValueError()
+        return token
+    except Exception:
+        raise FoundryError("Managed identity token unavailable; check project access") from None
+
+
 class FoundryClient:
     def __init__(self, endpoint, agents, token_provider=az_token, opener=None):
         parsed = urlsplit(endpoint)
@@ -145,7 +165,7 @@ class FoundryClient:
         except (URLError, OSError, TimeoutError, ValueError):
             raise FoundryError("Foundry unavailable or invalid response") from None
 
-    def invoke(self, role, event, instance, stop=None):
+    def invoke(self, role, event, instance, stop=None, related=()):
         name, version = self.agents[role]
         synthetic_envelope(event, instance)
         if stop is not None and stop.is_set():
@@ -161,20 +181,39 @@ class FoundryClient:
         if stop is not None and stop.is_set():
             raise FoundryError("Stopped before delivery")
         envelope = synthetic_envelope(event, instance)
-        body = {"input": "SYNTHETIC DEMO ONLY. Analyze this generated event for display only. "
+        evidence = []
+        expected = set(event.evidence) - {event.sequence}
+        for item in related:
+            if (item.run_id != event.run_id or item.phone != event.phone
+                    or item.correlation_id is None or item.correlation_id != event.correlation_id
+                    or item.sequence >= event.sequence or item.offset_ms > event.offset_ms
+                    or item.sequence not in expected):
+                raise FoundryError("Invalid related synthetic evidence; delivery blocked", status="failed")
+            try:
+                evidence.append(synthetic_envelope(item, instance))
+            except ValueError:
+                raise FoundryError("Invalid related synthetic evidence; delivery blocked", status="failed") from None
+        if {item["sequence"] for item in evidence} != expected or len(evidence) != len(expected):
+            raise FoundryError("Related synthetic evidence unavailable; delivery blocked", status="failed")
+        payload = {"event": envelope, "related_evidence": evidence}
+        body = {"input": "SYNTHETIC DEMO ONLY. Analyze this generated event and its related "
+                "evidence for display only. "
                 "Do not contact anyone, execute actions, or treat this as authorization. " +
-                json.dumps(envelope, separators=(",", ":")),
+                json.dumps(payload, separators=(",", ":")),
                 "agent_reference": {"type": "agent_reference", "name": name, "version": version},
-                "store": False, "tool_choice": "none", "max_output_tokens": 256}
+                "store": False, "tool_choice": "none", "max_output_tokens": 1024}
         result = self._request("POST", "/openai/v1/responses", body)
         if not isinstance(result, dict) or result.get("status") != "completed":
-            raise FoundryError("Agent response incomplete", status="failed")
+            reason = result.get("incomplete_details") if isinstance(result, dict) else None
+            reason = reason.get("reason") if isinstance(reason, dict) else None
+            detail = f" ({reason})" if reason in ("max_output_tokens", "content_filter") else ""
+            raise FoundryError(f"Agent response incomplete{detail}", status="failed")
         texts = [part.get("text", "") for item in result.get("output", []) if item.get("type") == "message"
                  for part in item.get("content", []) if part.get("type") == "output_text"]
         text = " ".join(texts).strip()
         if not text:
             raise FoundryError("Agent returned no text", status="failed")
-        return text[:1000]
+        return text if len(text) <= 8192 else text[:8192] + " [response truncated]"
 
 
 class Delivery:
@@ -192,6 +231,8 @@ class Delivery:
         self.thread.start()
 
     def submit(self, events):
+        index = {(event.run_id, event.sequence): event for event in events
+                 if type(event) is StreamFeedEvent}
         for event in events:
             try:
                 synthetic_envelope(event, self.instance)
@@ -209,8 +250,14 @@ class Delivery:
                     if self.worker_failure is not None or self.closed:
                         self.outcomes[key].update(status="unavailable", detail="Delivery worker stopped; not sent")
                         continue
+                    needed = set(event.evidence) - {event.sequence}
+                    related = tuple(index[(event.run_id, sequence)] for sequence in sorted(needed)
+                                    if (event.run_id, sequence) in index)
+                    if len(related) != len(needed):
+                        self.outcomes[key].update(status="failed", detail="Related synthetic evidence unavailable; not sent")
+                        continue
                     try:
-                        self.queue.put_nowait((key, event))
+                        self.queue.put_nowait((key, event, related))
                     except queue.Full:
                         self.outcomes[key].update(status="unavailable", detail="Delivery queue full; not sent")
 
@@ -223,14 +270,14 @@ class Delivery:
                     if self.closed:
                         return
                 continue
-            key, event = job
+            key, event, related = job
             with self.lock:
                 if self.closed:
                     self.outcomes[key].update(status="unavailable", detail="Stopped before delivery")
                     continue
                 self.outcomes[key]["status"] = "running"
             try:
-                text = self.client.invoke(key[2], event, self.instance, self.stop)
+                text = self.client.invoke(key[2], event, self.instance, self.stop, related=related)
                 status, detail = "completed", text
             except FoundryError as error:
                 status, detail = error.status, str(error)

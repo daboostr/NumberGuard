@@ -69,9 +69,10 @@ HTML = r"""<!doctype html>
     <ol id="events" class="events"></ol>
     <p id="event-empty" class="empty">No synthetic events have been emitted yet.</p>
   </section>
-  <section id="foundry-panel" class="panel" hidden>
+  <section id="foundry-panel" class="panel">
     <h2>Foundry agent activity · synthetic only</h2>
-    <p>Advisory output only; deterministic risk and authorization are unchanged. No communications or carrier actions.</p>
+    <p id="foundry-status" role="status">Checking Foundry activity…</p>
+    <p>Only completed entries contain actual Foundry responses. Agent output is advisory; deterministic risk and authorization are separate. No communications or carrier actions.</p>
     <ol id="foundry-results" class="events"></ol>
   </section>
   <footer>All names, numbers, carriers, devices, actors, timestamps, and risk signals are fictional demo data. Do not enter real subscriber data.</footer>
@@ -100,7 +101,7 @@ function renderDetails(record){if(!record){$("details").hidden=true;$("evidence"
   ["Last carrier change",value(record,["last_carrier_change","carrier_changed_at","last_carrier_changed"])],
   ["Previous carrier",value(record,["previous_carrier"])],
   ["Masked device ID",value(record,["masked_device_id","device_id"],"Not recorded in synthetic data")],
-  ["Risk score",text(score)+" / 100"]].forEach(([k,v])=>makeDetail($("details"),k,v));
+  ["Risk flag",score>=70?"High · deterministic":score>=35?"Review · deterministic":"Normal · deterministic"]].forEach(([k,v])=>makeDetail($("details"),k,v));
   const evidence=value(record,["risk_evidence","risk_reason","risk_flags","reason","evidence"],"No correlated risk evidence recorded.");
   $("evidence").textContent="Risk evidence (deterministic): "+(Array.isArray(evidence)?evidence.join("; "):text(evidence));$("evidence").hidden=false;
 }
@@ -116,7 +117,7 @@ function render(data){const numbers=data.numbers||[],events=data.events||[],stat
     const identity=value(record,["line_id","phone_id","id","phone"],"");phone.textContent=maskPhone(value(record,["phone_number","number","subscriber_number","masked_phone","phone"],"Synthetic number"));
     state.textContent=stateName(value(record,["state","status","carrier_state"],"normal"));carrier.textContent=text(value(record,["carrier","current_carrier"]));
     const opted=value(record,["opted_in","is_opted_in","opt_in"],null);opt.textContent=opted===true?"Yes · simulated":opted===false?"No · simulated":"Not recorded";
-    const score=riskNumber(record);badge.className="badge "+riskClass(record);badge.textContent=score>=70?"High · "+score:score>=35?"Review · "+score:"Normal · "+score;risk.append(badge);
+    const score=riskNumber(record);badge.className="badge "+riskClass(record);badge.textContent=score>=70?"High · deterministic":score>=35?"Review · deterministic":"Normal · deterministic";risk.append(badge);
     [phone,state,carrier,opt,risk].forEach(c=>row.append(c));row.tabIndex=0;row.setAttribute("role","button");row.setAttribute("aria-label","Inspect simulated number ending "+phone.textContent.slice(-4));row.addEventListener("click",()=>{selectedId=identity;renderDetails(record)});row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();row.click()}});body.append(row);
   }
   if(selectedId!==null){const selected=numbers.find(n=>text(value(n,["line_id","phone_id","id","phone"],""))===text(selectedId));if(selected)renderDetails(selected);else renderDetails(null)}
@@ -129,7 +130,7 @@ function render(data){const numbers=data.numbers||[],events=data.events||[],stat
     const when=typeof offset==="number"?"+"+(offset/1000).toFixed(0)+" s run time":value(event,["occurred_at","timestamp","created_at","elapsed_seconds"],"Synthetic time");
     meta.className="event-meta";meta.textContent=phone+" · "+actor+" · "+text(when);li.append(title,meta);list.append(li);
   }
-  $("foundry-panel").hidden=!data.foundry;
+  $("foundry-status").textContent=!data.foundry?"OFFLINE: Foundry is not enabled. This is not a live fleet demonstration.":data.foundry.outcomes.some(r=>r.status==="completed")?"Live Foundry responses shown below for their associated events.":"Foundry enabled; no completed agent responses yet. Check queued, failed, or unavailable statuses below.";
   if(data.foundry){const list=$("foundry-results");list.replaceChildren();for(const result of data.foundry.outcomes.slice(-80).reverse()){const li=document.createElement("li");li.textContent="Run "+result.run_id+" · event "+result.sequence+" · "+result.agent+" · "+result.status+(result.detail?" · "+result.detail:"");list.append(li)}}
 }
 async function refresh(){try{const response=await fetch("/api/state",{cache:"no-store"});if(!response.ok)throw new Error("State request failed ("+response.status+").");render(await response.json());setMessage("Synthetic stream state refreshed.");}catch(error){setMessage("Dashboard unavailable: "+error.message)}}
@@ -214,6 +215,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON request body must be an object.")
         return value
 
+    def _reject_post(self, status, message):
+        length = self.headers.get("Content-Length", "")
+        if re.fullmatch(r"[0-9]{1,5}", length) and int(length) <= MAX_REQUEST_BYTES:
+            self.connection.settimeout(2)
+            try:
+                self.rfile.read(int(length))
+            except OSError:
+                self.close_connection = True
+                return
+        self._send(status, json.dumps({"error": message}))
+
     def do_GET(self):
         if not self._safe_host():
             self._send(403, json.dumps({"error": "Invalid local origin."}))
@@ -234,7 +246,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._safe_host():
-            self._send(403, json.dumps({"error": "Invalid local origin."}))
+            self._reject_post(403, "Invalid local origin.")
+            return
+        if self.headers.get("Content-Type", "").strip().lower() != "application/json":
+            self._reject_post(415, "Content-Type must be application/json.")
+            return
+        origin = self.headers.get("Origin")
+        allowed = {f"http://127.0.0.1:{self.server.server_port}",
+                   f"http://localhost:{self.server.server_port}"}
+        if origin is not None and origin not in allowed:
+            self._reject_post(403, "Invalid local origin.")
             return
         if self.path not in ("/api/start", "/api/stop"):
             self._send(404, json.dumps({"error": "Not found."}))
@@ -277,7 +298,7 @@ def parser():
                         help="opt in to sending synthetic event summaries to configured Foundry agents")
     result.add_argument("--foundry-endpoint", default=os.environ.get("NUMBERGUARD_FOUNDRY_ENDPOINT"),
                         help="Foundry project endpoint (or NUMBERGUARD_FOUNDRY_ENDPOINT)")
-    result.add_argument("--foundry-auth", choices=("az-accounts", "azure-cli"), default="az-accounts",
+    result.add_argument("--foundry-auth", choices=("az-accounts", "azure-cli", "managed-identity"), default="az-accounts",
                         help="Foundry token source (default: az-accounts; no fallback)")
     for role in ("authentication", "social-engineering", "insider-collusion", "customer-alert"):
         variable = role.replace("-", "_").upper()
@@ -289,10 +310,11 @@ def parser():
 
 
 def _foundry_client(args):
-    from numberguard.foundry import FoundryClient, ROLES, az_token, azure_cli_token
+    from numberguard.foundry import FoundryClient, ROLES, az_token, azure_cli_token, managed_identity_token
     agents = {role: (getattr(args, f"foundry_{role.replace('-', '_')}_agent"),
                      getattr(args, f"foundry_{role.replace('-', '_')}_version")) for role in ROLES}
-    providers = {"az-accounts": az_token, "azure-cli": azure_cli_token}
+    providers = {"az-accounts": az_token, "azure-cli": azure_cli_token,
+                 "managed-identity": managed_identity_token}
     return FoundryClient(args.foundry_endpoint, agents, token_provider=providers[args.foundry_auth])
 
 

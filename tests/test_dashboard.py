@@ -56,6 +56,9 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("DEMO · SIMULATED DATA", page)
         self.assertIn("Risk is derived by explicit correlation rules", page)
+        self.assertIn("OFFLINE: Foundry is not enabled", page)
+        self.assertIn("Only completed entries contain actual Foundry responses", page)
+        self.assertIn("High · deterministic", page)
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
 
         status, body, _ = self.request("/api/state")
@@ -103,6 +106,15 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(args.allow_remote)
         args = parser().parse_args(["--host", "0.0.0.0", "--allow-remote"])
         self.assertTrue(args.allow_remote)
+
+    def test_post_rejects_non_json_and_cross_origin_without_foundry(self):
+        status, _, _ = self.request("/api/start", payload={}, headers={"Content-Type": "text/plain"})
+        self.assertEqual(status, 415)
+        status, _, _ = self.request("/api/start", payload={}, headers={"Origin": "https://evil.example"})
+        self.assertEqual(status, 403)
+        status, body, _ = self.request("/api/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["status"]["state"], "idle")
 
     def test_foundry_state_is_event_linked_and_cross_origin_rejected(self):
         class FakeDelivery:

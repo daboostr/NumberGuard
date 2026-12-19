@@ -2,6 +2,7 @@ import json
 import subprocess
 import threading
 import time
+import types
 import unittest
 import uuid
 from dataclasses import replace
@@ -11,7 +12,8 @@ from unittest.mock import patch
 
 from numberguard.app import _foundry_client, parser
 from numberguard.foundry import (
-    Delivery, FoundryClient, FoundryError, ROLES, az_token, azure_cli_token, synthetic_envelope,
+    Delivery, FoundryClient, FoundryError, ROLES, az_token, azure_cli_token, managed_identity_token,
+    synthetic_envelope,
 )
 from src.seed import create_database
 from src.simulation.service import StreamService
@@ -91,12 +93,55 @@ class AzureCliTokenTests(unittest.TestCase):
     def test_auth_option_wires_only_selected_provider(self):
         endpoint = 'https://example.services.ai.azure.com/api/projects/NumberGuard'
         for option, provider in (([], az_token), (['--foundry-auth', 'az-accounts'], az_token),
-                                 (['--foundry-auth', 'azure-cli'], azure_cli_token)):
+                                 (['--foundry-auth', 'azure-cli'], azure_cli_token),
+                                 (['--foundry-auth', 'managed-identity'], managed_identity_token)):
             args = parser().parse_args(['--foundry', '--foundry-endpoint', endpoint] + option)
             client = _foundry_client(args)
             self.assertIs(client.token_provider, provider)
         with self.assertRaises(SystemExit):
             parser().parse_args(['--foundry-auth', 'other'])
+
+
+class ManagedIdentityTests(unittest.TestCase):
+    def test_only_managed_identity_is_used_and_scope_is_correct(self):
+        class Credential:
+            def __init__(self, *, client_id):
+                self_scope.append(client_id)
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
+            def get_token(self, scope):
+                self_scope.append(scope)
+                return types.SimpleNamespace(token="abc.def")
+
+        self_scope = []
+        identity = types.ModuleType("azure.identity")
+        identity.ManagedIdentityCredential = Credential
+        azure = types.ModuleType("azure")
+        azure.identity = identity
+        with patch.dict("sys.modules", {"azure": azure, "azure.identity": identity}), \
+                patch.dict("os.environ", {"NUMBERGUARD_MANAGED_IDENTITY_CLIENT_ID":
+                                          "15200250-d06b-4467-8854-9d3963175fc9"}):
+            self.assertEqual(managed_identity_token(), "abc.def")
+        self.assertEqual(self_scope, ["15200250-d06b-4467-8854-9d3963175fc9",
+                                      "https://ai.azure.com/.default"])
+
+    def test_failure_is_sanitized_and_does_not_fall_back(self):
+        identity = types.ModuleType("azure.identity")
+        def fail(**kwargs):
+            raise RuntimeError("sensitive diagnostic")
+        identity.ManagedIdentityCredential = fail
+        azure = types.ModuleType("azure")
+        azure.identity = identity
+        with patch.dict("sys.modules", {"azure": azure, "azure.identity": identity}), \
+                patch("numberguard.foundry.azure_cli_token") as cli, \
+                patch("numberguard.foundry.az_token") as az:
+            with self.assertRaises(FoundryError) as caught:
+                managed_identity_token()
+            self.assertNotIn("sensitive", str(caught.exception))
+            cli.assert_not_called()
+            az.assert_not_called()
 
 
 class FoundryTests(unittest.TestCase):
@@ -136,11 +181,70 @@ class FoundryTests(unittest.TestCase):
         body = json.loads(request.data)
         self.assertEqual(body['agent_reference'], {'type': 'agent_reference', 'name': self.agents[ROLES[0]][0], 'version': '1'})
         self.assertEqual(body['tool_choice'], 'none')
+        self.assertEqual(body['max_output_tokens'], 1024)
         self.assertFalse(body['store'])
         self.assertNotIn(event.phone, request.data.decode())
         self.assertTrue(request.full_url.endswith('/openai/v1/responses'))
         self.assertTrue(self.opener.requests[0].full_url.endswith(
             '/agents/numberguard-authentication/versions/1?api-version=v1'))
+
+    def test_related_evidence_contains_actual_prior_event(self):
+        hero = next(event for event in self.events if event.risk == 'high')
+        previous = next(event for event in self.events if event.sequence == hero.evidence[0])
+        self.client.invoke(ROLES[2], hero, 'a' * 32, related=(previous,))
+        body = json.loads(self.opener.requests[-1].data)
+        payload = json.loads(body['input'][body['input'].index('{'):])
+        self.assertEqual(payload['event']['kind'], 'sim_swap')
+        self.assertEqual(payload['related_evidence'][0]['kind'], 'insider_access')
+        self.assertEqual(payload['related_evidence'][0]['sequence'], previous.sequence)
+        self.assertEqual(payload['event']['line'], payload['related_evidence'][0]['line'])
+        self.assertNotIn(hero.phone, json.dumps(payload))
+
+    def test_long_completed_responses_are_not_silently_truncated(self):
+        long_text = "x" * 1500
+        original_open = self.opener.open
+
+        def open_response(request, timeout):
+            if request.method == 'POST':
+                return Response({'status': 'completed', 'output': [
+                    {'type': 'message', 'content': [{'type': 'output_text', 'text': long_text}]}]})
+            return original_open(request, timeout)
+
+        self.opener.open = open_response
+        self.assertEqual(self.client.invoke(ROLES[0], self.events[0], 'a' * 32), long_text)
+
+    def test_incomplete_reason_is_allowlisted(self):
+        original_open = self.opener.open
+        reason = ["max_output_tokens"]
+        def open_response(request, timeout):
+            if request.method == 'POST':
+                return Response({'status': 'incomplete', 'incomplete_details': {'reason': reason[0]}})
+            return original_open(request, timeout)
+        self.opener.open = open_response
+        with self.assertRaises(FoundryError) as caught:
+            self.client.invoke(ROLES[0], self.events[0], 'a' * 32)
+        self.assertIn("max_output_tokens", str(caught.exception))
+        reason[0] = "secret-service-detail"
+        with self.assertRaises(FoundryError) as caught:
+            self.client.invoke(ROLES[0], self.events[0], 'a' * 32)
+        self.assertNotIn(reason[0], str(caught.exception))
+
+    def test_missing_or_cross_run_evidence_fails_closed(self):
+        hero = next(event for event in self.events if event.risk == 'high')
+        previous = next(event for event in self.events if event.sequence == hero.evidence[0])
+        with self.assertRaises(FoundryError):
+            self.client.invoke(ROLES[2], hero, 'a' * 32)
+        other_run = replace(previous, run_id=2, id=10004 + previous.sequence)
+        with self.assertRaises(FoundryError):
+            self.client.invoke(ROLES[2], hero, 'a' * 32, related=(other_run,))
+        delivery = Delivery(self.client)
+        try:
+            delivery.submit([hero, other_run])
+            results = self.wait(delivery, 8)
+            hero_results = [item for item in results if item['run_id'] == hero.run_id]
+            self.assertTrue(all(item['status'] == 'failed' for item in hero_results))
+        finally:
+            delivery.close()
 
     @patch('numberguard.foundry.subprocess.run')
     def test_cli_auth_failure_does_not_send_request(self, run):
@@ -153,7 +257,7 @@ class FoundryTests(unittest.TestCase):
         self.assertEqual(self.opener.requests, [])
 
     def test_reject_real_data_and_unsafe_agents(self):
-        for bad in (replace(self.events[0], synthetic=False), replace(self.events[0], phone='425-555-1234'),
+        for bad in (replace(self.events[0], synthetic=False), replace(self.events[0], phone='425-555-0199'),
                     replace(self.events[0], actor='real name'), replace(self.events[0], kind='untrusted')):
             with self.assertRaises(ValueError):
                 self.client.invoke(ROLES[0], bad, 'a' * 32)
@@ -213,7 +317,7 @@ class FoundryTests(unittest.TestCase):
 
     def test_expected_error_does_not_stop_worker(self):
         class Client:
-            def invoke(self, role, event, instance, stop):
+            def invoke(self, role, event, instance, stop, related=()):
                 if role == ROLES[0]:
                     raise FoundryError('Expected service error', status='failed')
                 return 'Synthetic review'
@@ -232,7 +336,7 @@ class FoundryTests(unittest.TestCase):
         entered, release, closed = threading.Event(), threading.Event(), threading.Event()
 
         class BlockingClient:
-            def invoke(self, role, event, instance, stop):
+            def invoke(self, role, event, instance, stop, related=()):
                 entered.set()
                 if not release.wait(3):
                     raise AssertionError('Test synchronization failed')
@@ -269,7 +373,7 @@ class FoundryTests(unittest.TestCase):
                 entered, release = threading.Event(), threading.Event()
 
                 class BrokenClient:
-                    def invoke(self, role, event, instance, stop):
+                    def invoke(self, role, event, instance, stop, related=()):
                         entered.set()
                         if not release.wait(3):
                             raise AssertionError('Test synchronization failed')

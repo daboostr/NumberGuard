@@ -32,6 +32,15 @@ dashboard displayed four completed, event-linked advisory responses. These
 model calls may incur charges. This check did not establish end-to-end voice
 enrollment, customer portal integration, or production readiness.
 
+On the same date, a separate direct Foundry invocation used a generated
+high-risk SIM-swap event and its related synthetic insider event: all four
+pinned agents returned completed responses. No calls or carrier actions were
+performed. This was not a hosted-dashboard or managed-identity verification.
+
+The separate cloud dashboard uses the Azure Table stream, scheduler and outbox.
+Its deployment evidence and outstanding recovery limitations are documented in
+[deployment notes](deploy/README.md); the local dashboard continues to use SQLite.
+
 The simulator defaults to a 50-minute run and can be set from 1 to 60 minutes
 in the dashboard. The accelerated one-minute run is suitable for a demo; its
 event schedule and risk correlation remain synthetic.
@@ -41,16 +50,21 @@ event schedule and risk correlation remain synthetic.
 This mode sends synthetic event summaries to existing prompt agents and can
 incur model charges. It is **off by default**; enabling it is explicit consent
 for this transmission. It does not create or modify any Azure resources.
-Install PowerShell 7 and use one existing authorized sign-in:
+Choose one authorized token source:
 
 - `--foundry-auth az-accounts` (the default): install Az.Accounts and use its
-  existing `Connect-AzAccount` context.
+  existing `Connect-AzAccount` context in PowerShell 7.
 - `--foundry-auth azure-cli`: install Azure CLI and use its existing `az login`
   context, including the correct account and subscription. The application
   uses a noninteractive `az account get-access-token` for
-  `https://ai.azure.com` through PowerShell 7.
+  `https://ai.azure.com` through PowerShell 7, which must also be installed.
+- `--foundry-auth managed-identity`: install the optional dependencies in
+  `deploy/requirements-managed-identity.txt` and run on an Azure host with an
+  appropriately scoped managed identity. This uses only
+  `ManagedIdentityCredential`, without developer-credential fallback. See the
+  deployment notes for the scope of the hosted managed-identity verification.
 
-Neither option initiates sign-in or falls back to the other. The application
+No option initiates sign-in or falls back to another. The application
 does not put tokens in arguments, logs, or its files; Azure CLI and Az.Accounts
 manage their own sign-in caches. Credentials are held in memory and refreshed
 after five minutes. If access or token retrieval fails, event outcomes show an
@@ -92,6 +106,9 @@ Restart the app after investigating.
 The outbound schema is built from allowlisted synthetic event fields only:
 generated run/event identifiers, elapsed offset, event type, fixture line alias,
 actor category, demo-case flag, deterministic risk and evidence sequences.
+For correlated events, the referenced earlier synthetic events are included
+as evidence, with the same restricted schema. Missing or invalid related
+evidence blocks delivery instead of inventing context.
 It contains no phone number, identity, raw actor, reason or dashboard input.
 An event failing validation is rejected. Before each request the pinned version
 must be a tool-free prompt agent with no skills or managed harness, and the
